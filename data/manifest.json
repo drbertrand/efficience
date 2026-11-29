@@ -1,17 +1,17 @@
 {
   "titre": "Le pharmacien clinicien au service de l’efficience",
-  "maj": "2026-11-25T14:37:20.068Z",
+  "maj": "2026-11-29T15:18:21.309Z",
   "services": [
-    {
-      "id": "gynecologie-obstetrique",
-      "nom": "Gynécologie-obstétrique",
-      "maj": "2026-11-25T14:37:13.732Z",
-      "exercice": 2026
-    },
     {
       "id": "reanimation",
       "nom": "Réanimation",
       "maj": "2026-11-25T14:37:20.068Z",
+      "exercice": 2026
+    },
+    {
+      "id": "gynecologie-obstetrique",
+      "nom": "Gynécologie-obstétrique",
+      "maj": "2026-11-29T15:18:21.309Z",
       "exercice": 2026
     }
   ]
