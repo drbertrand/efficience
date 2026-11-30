@@ -7,9 +7,10 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202611271545">
+<link rel="stylesheet" href="assets/style.css?v=202611300930">
 <style>
   .dep { display: grid; grid-template-columns: 160px minmax(220px, 1.4fr) minmax(200px, 1.2fr) auto; gap: 10px; align-items: end; }
+  #d-mec-sel { width: 100%; }
   @media (max-width: 860px) { .dep { grid-template-columns: 1fr; } }
   .dep-prev { font-size: .88rem; margin-top: 8px; }
   .mec { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
@@ -53,7 +54,7 @@
         <p class="eff-note">Fichier Excel ou CSV : code produit en 1re colonne, libellé en 2e (les lignes sans code numérique, comme les titres, sont ignorées). Un relevé vaut pour son mois et les suivants, jusqu’au relevé suivant du même mécanisme. Pour un mécanisme nouveau, déposez d’abord le mois où il commence.</p>
         <div class="dep">
           <label class="eff-field">Mois concerné<input class="eff-input" type="month" id="d-mois"></label>
-          <label class="eff-field">Mécanisme de remboursement en sus<input class="eff-input" id="d-mec" list="mecs" placeholder="ex. Liste en sus — médicaments"><datalist id="mecs"></datalist></label>
+          <label class="eff-field">Mécanisme de remboursement en sus<select class="eff-select" id="d-mec-sel"></select><input class="eff-input" id="d-mec" placeholder="Nom du nouveau mécanisme" hidden style="margin-top:6px"></label>
           <label class="eff-field">Fichier<input type="file" id="d-file" accept=".xlsx,.xls,.csv"></label>
           <button class="eff-btn" type="button" id="d-add">Ajouter</button>
         </div>
@@ -96,8 +97,8 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202611271545"></script>
-<script src="assets/core.js?v=202611271545"></script>
+<script src="assets/xlsx.full.min.js?v=202611300930"></script>
+<script src="assets/core.js?v=202611300930"></script>
 <script>
 (async function () {
   'use strict';
@@ -143,7 +144,15 @@
     }
   });
 
+  const MEC_BASE = ['Médicament hors-GHS', 'DMS LPPR + remb en sus'];
   const mecanismes = () => [...new Set(REL.map((r) => r.mecanisme))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const mecChoisi = () => ($('d-mec-sel').value === '__autre' ? $('d-mec').value.trim() : $('d-mec-sel').value);
+  function remplirMec() {
+    const sel = $('d-mec-sel'), cur = sel.value, liste = [...new Set([...MEC_BASE, ...mecanismes()])];
+    sel.replaceChildren(...liste.map((m) => el('option', {value: m, text: m})), el('option', {value: '__autre', text: 'Autre mécanisme (à préciser)…'}));
+    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : liste[0];
+    $('d-mec').hidden = sel.value !== '__autre';
+  }
   const relevesDe = (mec) => REL.filter((r) => r.mecanisme === mec).sort((a, b) => (a.mois < b.mois ? -1 : 1));
   const precedent = (mec, mois) => relevesDe(mec).filter((r) => r.mois < mois).pop() || null;
   const ecarts = (r, prev) => {
@@ -160,11 +169,12 @@
     preview();
   });
   $('d-mec').addEventListener('input', preview); $('d-mois').addEventListener('change', preview);
+  $('d-mec-sel').addEventListener('change', () => { $('d-mec').hidden = $('d-mec-sel').value !== '__autre'; if (!$('d-mec').hidden) $('d-mec').focus(); preview(); });
   function preview() {
     const node = $('d-prev');
     if (!LU) { node.replaceChildren(); return; }
     if (!LU.codes.length) { node.replaceChildren(el('span', {class: 'eff-err', text: `${LU.f.name} : aucun produit lu (première colonne : code numérique attendu).`})); return; }
-    const mec = $('d-mec').value.trim(), mois = $('d-mois').value, prev = mec && mois ? precedent(mec, mois) : null;
+    const mec = mecChoisi(), mois = $('d-mois').value, prev = mec && mois ? precedent(mec, mois) : null;
     const parts = [el('b', {text: `${LU.codes.length} produits lus`}), ` (ex. ${LU.codes.slice(0, 2).map((c) => c.code + ' ' + c.libelle).join(' ; ')})`];
     if (mec && mois) {
       const ex = REL.find((r) => r.mecanisme === mec && r.mois === mois);
@@ -176,14 +186,14 @@
   }
   $('d-add').addEventListener('click', () => {
     $('d-err').textContent = '';
-    const mec = $('d-mec').value.trim(), mois = $('d-mois').value;
+    const mec = mecChoisi(), mois = $('d-mois').value;
     if (!mois) { $('d-err').textContent = 'Indiquez le mois concerné.'; return; }
     if (!mec) { $('d-err').textContent = 'Indiquez le mécanisme de remboursement.'; return; }
     if (!LU || !LU.codes.length) { $('d-err').textContent = 'Choisissez un fichier contenant des produits.'; return; }
     const i = REL.findIndex((r) => r.mecanisme === mec && r.mois === mois);
     const rel = {id: EFF.genKey().slice(0, 10), mecanisme: mec, mois, fichier: LU.f.name, depose: new Date().toISOString(), codes: LU.codes};
     if (i >= 0) REL.splice(i, 1, rel); else REL.push(rel);
-    LU = null; $('d-file').value = ''; ouverts.add(rel.id);
+    LU = null; $('d-file').value = ''; $('d-mec').value = ''; ouverts.add(rel.id); remplirMec(); $('d-mec-sel').value = mec; $('d-mec').hidden = true;
     refresh();
     const card = document.querySelector(`[data-mec="${CSS.escape(mec)}"]`); if (card) card.scrollIntoView({behavior: 'smooth', block: 'start'});
   });
@@ -193,7 +203,7 @@
   const liste = (titre, items, cls) => el('div', {}, el('b', {class: cls, text: `${titre} (${items.length})`}),
     items.length ? el('ul', {}, items.map((c) => el('li', {text: `${c.code} ${c.libelle || ''}`}))) : el('p', {class: 'eff-small', text: 'Aucun.'}));
   function renderMec() {
-    $('mecs').replaceChildren(...mecanismes().map((m) => el('option', {value: m})));
+    remplirMec();
     if (!REL.length) { $('mecanismes').replaceChildren(el('p', {class: 'eff-small', text: 'Aucun relevé pour le moment.'})); return; }
     const btn = (t, f) => el('button', {class: 'eff-btn ghost', type: 'button', text: t, onclick: f});
     $('mecanismes').replaceChildren(...mecanismes().map((mec) => {
