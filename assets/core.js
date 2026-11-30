@@ -209,7 +209,8 @@
   };
   E.MODE_DEFAUT = 'nominatif';
   E.modeDe = (d, code) => { const k = ((d.modes || {})[code]) || E.MODE_DEFAUT; return {id: E.MODES[k] ? k : E.MODE_DEFAUT, ...(E.MODES[k] || E.MODES[E.MODE_DEFAUT])}; };
-  E.alerteCouv = (r) => (r.couv == null || r.dot == null || r.qAn <= 0 ? null : (r.couv > r.jMax ? 'sur' : (r.couv < r.jMin ? 'sous' : null)));
+  /* Surlignage : bleu pour les quantités excédentaires, rose pour les insuffisantes ; les dotations optimales restent en blanc. */
+  E.alerteCouv = (r) => (r.statut === 'À réduire' && r.qAn > 0 ? 'sur' : r.statut === 'À augmenter' ? 'sous' : null);
   E.STATUTS = ['À augmenter', 'À réduire', 'Sans consommation', 'Hors dotation', 'Adaptée'];
 
   /* ---------- Produits remboursés en sus du séjour ----------
