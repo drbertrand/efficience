@@ -706,25 +706,27 @@
         const decidee = (r) => (dec[r.code] != null ? dec[r.code] : (r.statut === 'Adaptée' ? r.dot : null));
         /* Jauge : références en dotation après décisions. Une référence en dotation y reste sauf « 0 » saisi ; une référence hors dotation y entre si une quantité > 0 est saisie. */
         const jauge = el('aside', {class: 'eff-gauge', 'aria-live': 'polite', 'aria-label': 'Références en dotation'});
+        /* Quatre jauges, une par catégorie de produits ; celle de la catégorie filtrée est mise en avant (les médicaments suivent le sous-type choisi). */
         const majJauge = () => {
-          const fam = typeof selFD === 'undefined' ? '*' : selFD.value, base = dt.rows.filter((r) => E.matchType(r, fam));
-          const init = base.filter((r) => r.dot != null);
-          const retirees = init.filter((r) => dec[r.code] === 0), ajoutees = base.filter((r) => r.dot == null && dec[r.code] > 0);
-          const n0 = init.length, n = n0 - retirees.length + ajoutees.length, maxN = Math.max(n0, n, 1);
-          const parFam = E.FAMILLES.map((f) => [f, init.filter((r) => r.famille === f && dec[r.code] !== 0).length + ajoutees.filter((r) => r.famille === f).length]).filter(([, k]) => k);
-          jauge.replaceChildren(...[
-            el('div', {class: 'eff-gauge-t', text: 'Références en dotation' + (fam === '*' ? '' : ' — ' + E.typeLabel(fam))}),
-            el('div', {class: 'eff-gauge-n', text: E.num(n)}),
-            el('div', {class: 'eff-gauge-bar', title: `${n} références après décisions (${n0} au départ)`},
-              el('i', {class: 'eff-gauge-fill', style: `height:${Math.round(n / maxN * 100)}%`}),
-              el('i', {class: 'eff-gauge-ref', style: `bottom:${Math.round(n0 / maxN * 100)}%`, title: `Dotation actuelle : ${n0}`})),
-            el('dl', {class: 'eff-gauge-d'},
-              el('dt', {text: 'Au départ'}), el('dd', {text: E.num(n0)}),
-              el('dt', {text: 'Ajoutées'}), el('dd', {class: ajoutees.length ? 'eff-gauge-plus' : null, text: (ajoutees.length ? '+' : '') + E.num(ajoutees.length)}),
-              el('dt', {text: 'Retirées'}), el('dd', {class: retirees.length ? 'eff-gauge-moins' : null, text: (retirees.length ? '−' : '') + E.num(retirees.length)}),
-              el('dt', {class: 'eff-gauge-tot', text: 'Après décisions'}), el('dd', {class: 'eff-gauge-tot', text: E.num(n)})),
-            fam === '*' && parFam.length ? el('ul', {class: 'eff-gauge-f'}, parFam.map(([f, k]) => el('li', {}, el('span', {text: f}), el('b', {text: E.num(k)})))) : null,
-            el('p', {class: 'eff-gauge-note', text: '« 0 » dans « Dotation décidée » retire la référence ; une quantité saisie pour un produit hors dotation l’ajoute. Les changements de quantité ne modifient pas la jauge.'})].filter(Boolean));
+          const fam = typeof selFD === 'undefined' ? '*' : selFD.value;
+          const jaugeDe = (cat) => {
+            const filtreMed = cat === 'Médicaments' && String(fam).startsWith('med:');
+            const base = dt.rows.filter((r) => r.famille === cat && (!filtreMed || E.matchType(r, fam)));
+            const init = base.filter((r) => r.dot != null);
+            const ret = init.filter((r) => dec[r.code] === 0).length, aj = base.filter((r) => r.dot == null && dec[r.code] > 0).length;
+            const n0 = init.length, n = n0 - ret + aj, maxN = Math.max(n0, n, 1);
+            const actif = fam === '*' ? null : (fam === cat || filtreMed);
+            return el('div', {class: 'eff-g4' + (actif === true ? ' on' : actif === false ? ' off' : ''), title: `${n} références après décisions (${n0} au départ)`},
+              el('div', {class: 'eff-g4-h'}, el('span', {class: 'eff-g4-t', text: filtreMed ? E.typeLabel(fam) : cat}), el('b', {class: 'eff-g4-n', text: E.num(n)})),
+              el('div', {class: 'eff-g4-bar'}, el('i', {class: 'eff-g4-fill', style: `width:${Math.round(n / maxN * 100)}%`}), n0 ? el('i', {class: 'eff-g4-ref', style: `left:${Math.round(n0 / maxN * 100)}%`}) : null),
+              el('div', {class: 'eff-g4-d'}, `départ ${E.num(n0)}`, ' · ', el('span', {class: aj ? 'eff-gauge-plus' : null, text: '+' + aj}), ' · ', el('span', {class: ret ? 'eff-gauge-moins' : null, text: '−' + ret})));
+          };
+          const tous = dt.rows.filter((r) => r.dot != null), tRet = tous.filter((r) => dec[r.code] === 0).length, tAj = dt.rows.filter((r) => r.dot == null && dec[r.code] > 0).length;
+          jauge.replaceChildren(
+            el('div', {class: 'eff-gauge-t', text: 'Références en dotation'}),
+            el('div', {class: 'eff-g4-tot'}, el('b', {text: E.num(tous.length - tRet + tAj)}), el('span', {text: ` au total (départ ${E.num(tous.length)})`})),
+            ...E.FAMILLES.map(jaugeDe),
+            el('p', {class: 'eff-gauge-note', text: 'Trait vertical : nombre au départ. « 0 » dans « Dotation décidée » retire la référence ; une quantité saisie pour un produit hors dotation l’ajoute. Les changements de quantité ne modifient pas les jauges.'}));
         };
         const exportD = el('button', {class: 'eff-btn ghost', type: 'button', text: 'Exporter la dotation décidée (CSV)'});
         exportD.addEventListener('click', () => {

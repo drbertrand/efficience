@@ -215,3 +215,19 @@ td.eff-st-warn { color: #9a5b1e; } td.eff-st-info { color: #3a5683; } td.eff-st-
 .eff-dot-wrap { grid-template-columns: minmax(0, 1fr) 170px; }
 @media (max-width: 1180px) { .eff-pane .eff-table { font-size: .8rem; } .eff-pane .eff-table td, .eff-pane .eff-table th { padding: 5px 5px; } .eff-pane .eff-table td[data-k=libelle] { min-width: 150px; } }
 @media (max-width: 1100px) { .eff-dot-wrap { grid-template-columns: 1fr; } .eff-gauge { position: static; order: -1; grid-template-columns: 34px 1fr 1fr; } .eff-gauge-bar { height: 90px; } .eff-dot-table .eff-table td[data-k=libelle] { min-width: 140px; } }
+
+/* Quatre jauges (une par catégorie) */
+.eff-gauge { display: flex; flex-direction: column; gap: 8px; }
+.eff-g4-tot b { font-family: var(--display); font-size: 1.6rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.eff-g4-tot span { font-size: .78rem; color: var(--muted); }
+.eff-g4 { border-top: 1px solid var(--line); padding-top: 7px; transition: opacity .2s; }
+.eff-g4.off { opacity: .4; }
+.eff-g4.on .eff-g4-t { color: var(--accent); font-weight: 600; }
+.eff-g4-h { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.eff-g4-t { font-size: .8rem; color: var(--ink); }
+.eff-g4-n { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.eff-g4-bar { position: relative; height: 9px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; margin: 4px 0 3px; }
+.eff-g4-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; transition: width .25s ease; }
+.eff-g4-ref { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--ink); }
+.eff-g4-d { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .eff-gauge { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .eff-gauge-t, .eff-g4-tot, .eff-gauge-note { grid-column: 1 / -1; } }
