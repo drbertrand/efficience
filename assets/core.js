@@ -756,6 +756,20 @@
         const nbDot = dt.rows.filter((r) => r.dot != null).length;
         const M = dt.mode;
         pD.append(el('p', {class: 'eff-note', text: `Dotation de ${nbDot} références (${dt.fichier}). ${M.label} : stock réputé optimal de ${M.min} à ${M.max} jours de consommation annualisée. Dotation proposée = besoin de ${M.min} jours, arrondi à l’unité supérieure ; l’arrondi éventuel à la boîte est laissé au pharmacien (colonne « Unités / boîte »). Adaptée si la dotation actuelle couvre de ${M.min} à ${M.max} jours ; à augmenter en dessous ; à réduire au-dessus.`}),
+          (() => {
+            const nDec = Object.keys((d.decisions || {})[g.code] || {}).length;
+            const raz = el('button', {class: 'eff-btn ghost eff-raz', type: 'button', text: 'Remise à zéro des modifications de la dotation'});
+            if (!opts.editable) raz.hidden = true;
+            raz.addEventListener('click', () => {
+              const n = Object.keys((d.decisions || {})[g.code] || {}).length;
+              if (!n) { alert('Aucune dotation décidée à effacer pour ' + g.code + '.'); return; }
+              if (!confirm(`Vider les ${n} case${n > 1 ? 's' : ''} « Dotation décidée » de ${g.code} ? Les jauges reviendront à la dotation actuelle. Cliquez ensuite sur « Publier » pour enregistrer.`)) return;
+              d.decisions[g.code] = {};
+              if (opts.onChange) opts.onChange();
+              E.renderDashboard(root, d, opts);
+            });
+            return el('div', {class: 'eff-row eff-raz-row'}, raz, el('span', {class: 'eff-small', text: nDec ? `${nDec} dotation${nDec > 1 ? 's' : ''} décidée${nDec > 1 ? 's' : ''} saisie${nDec > 1 ? 's' : ''}` : 'Aucune dotation décidée saisie'}));
+          })(),
           el('div', {class: 'eff-tiles eff-tiles-dot'},
             [['À augmenter', 'warn'], ['À réduire', 'info'], ['Sans consommation', 'bad'], ['Hors dotation', ''], ['Adaptée', 'ok']].map(([s, k]) => el('div', {class: 'eff-card eff-st-' + (k || 'none')}, el('div', {class: 'eff-tl', text: s}), el('div', {class: 'eff-tv', text: E.num(cnt(s))})))),
           el('p', {class: 'eff-small'}, 'Valeur de la dotation : ', el('b', {text: E.eur(dt.valActuelle)}), ' aujourd’hui → ', el('b', {text: E.eur(dt.valProposee)}), ' avec les ajustements proposés (références sans consommation retirées)' + (dt.sansPrix ? ` ; ${dt.sansPrix} références sans prix connu non valorisées.` : '.')));

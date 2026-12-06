@@ -237,3 +237,7 @@ td.eff-st-warn { color: #9a5b1e; } td.eff-st-info { color: #3a5683; } td.eff-st-
   .eff-pane .eff-tw { overflow: clip; }
   .eff-pane .eff-table thead th { position: sticky; top: 0; z-index: 3; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line), 0 2px 4px rgba(0, 0, 0, .06); }
 }
+.eff-raz-row { align-items: center; gap: 12px; margin: 4px 0 10px; }
+.eff-raz { border-color: var(--bad); color: var(--bad); }
+.eff-raz:hover { background: #fdecec; }
+@media print { .eff-raz-row { display: none; } }
