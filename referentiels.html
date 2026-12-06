@@ -7,7 +7,7 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202612061530">
+<link rel="stylesheet" href="assets/style.css?v=202612061540">
 <style>
   .esp { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; background: var(--surface); }
   .esp > h3 { margin: 0 0 10px; }
@@ -52,7 +52,7 @@
     <div class="eff-steps">
       <section class="eff-step">
         <h2>Listing des produits remboursés en sus</h2>
-        <p class="eff-note">Chaque mois, déposez le listing à jour. Fichier Excel ou CSV : code produit en 1re colonne, libellé en 2e (les lignes sans code numérique, comme les titres, sont ignorées). Un listing vaut pour son mois et les suivants, jusqu’au listing suivant ; les produits entrés et sortis sont déduits de la comparaison avec le mois précédent.</p>
+        <p class="eff-note">Chaque mois, déposez le listing à jour dans chaque rubrique. Un listing vaut pour son mois et les suivants, jusqu’au listing suivant ; les produits entrés et sortis sont déduits de la comparaison avec le mois précédent.</p>
         <div class="esp" id="esp-med"></div>
         <div class="esp" id="esp-dms"></div>
       </section>
@@ -81,8 +81,8 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202612061530"></script>
-<script src="assets/core.js?v=202612061530"></script>
+<script src="assets/xlsx.full.min.js?v=202612061540"></script>
+<script src="assets/core.js?v=202612061540"></script>
 <script>
 (async function () {
   'use strict';
@@ -128,7 +128,11 @@
     }
   });
 
-  const ESPACES = [{id: 'med', mec: 'Médicament hors-GHS', titre: 'Médicaments hors-GHS'}, {id: 'dms', mec: 'DMS LPPR + remb en sus', titre: 'DMS LPPR et intra-GHS remboursés'}];
+  const ESPACES = [
+    {id: 'med', mec: 'Médicament hors-GHS', titre: 'Médicaments hors-GHS', note: 'Fichier au format habituel : code produit en colonne A ; seuls les produits avec « oui » en colonne D (hors-GHS) sont retenus.',
+      lire: (wb) => EFF.parseHorsGHS(wb), vide: 'aucun produit avec « oui » en colonne D (code produit attendu en colonne A).'},
+    {id: 'dms', mec: 'DMS LPPR + remb en sus', titre: 'DMS LPPR et intra-GHS remboursés', note: 'Fichier Excel ou CSV : code produit en 1re colonne, libellé en 2e (les lignes sans code numérique, comme les titres, sont ignorées).',
+      lire: (wb) => { const c = EFF.parseList(wb); return {codes: c, lues: c.length}; }, vide: 'aucun produit lu (première colonne : code numérique attendu).'}];
   const mecanismes = () => [...new Set([...ESPACES.map((e) => e.mec), ...REL.map((r) => r.mecanisme)])];
   const relevesDe = (mec) => REL.filter((r) => r.mecanisme === mec).sort((a, b) => (a.mois < b.mois ? -1 : 1));
   const precedent = (mec, mois) => relevesDe(mec).filter((r) => r.mois < mois).pop() || null;
@@ -152,9 +156,9 @@
     const prev = el('div', {class: 'dep-prev', role: 'status'}), err = el('p', {class: 'eff-err', role: 'alert'}), hist = el('div');
     st.preview = () => {
       if (!st.lu) { prev.replaceChildren(); return; }
-      if (!st.lu.codes.length) { prev.replaceChildren(el('span', {class: 'eff-err', text: `${st.lu.f.name} : aucun produit lu (première colonne : code numérique attendu).`})); return; }
+      if (!st.lu.codes.length) { prev.replaceChildren(el('span', {class: 'eff-err', text: `${st.lu.f.name} : ${E.vide}`})); return; }
       const m = mois.value, p = m ? precedent(E.mec, m) : null;
-      const parts = [el('b', {text: `${st.lu.codes.length} produits lus`}), ` (ex. ${st.lu.codes.slice(0, 2).map((c) => c.code + ' ' + c.libelle).join(' ; ')})`];
+      const parts = [el('b', {text: `${st.lu.codes.length} produits retenus`}), st.lu.lues > st.lu.codes.length ? ` sur ${st.lu.lues} lignes produit` : '', ` (ex. ${st.lu.codes.slice(0, 2).map((c) => (c.code + ' ' + (c.libelle || '')).trim()).join(' ; ')})`];
       if (m) {
         if (p) { const e = ecarts({codes: st.lu.codes}, p); parts.push(' — par rapport à ' + EFF.moisTexte(p.mois) + ' : ', el('span', {class: 'in', text: `${e.entrees.length} entrée${e.entrees.length > 1 ? 's' : ''}`}), ', ', el('span', {class: 'out', text: `${e.sorties.length} sortie${e.sorties.length > 1 ? 's' : ''}`}), '.'); }
         else parts.push(' — premier listing de cette rubrique.');
@@ -164,7 +168,7 @@
     };
     file.addEventListener('change', async () => {
       const f = file.files[0]; st.lu = null; err.textContent = '';
-      if (f) { try { st.lu = {f, codes: EFF.parseList(await EFF.readWorkbook(f))}; } catch (e) { st.lu = {f, codes: []}; } }
+      if (f) { try { const r = E.lire(await EFF.readWorkbook(f)); st.lu = {f, codes: r.codes, lues: r.lues}; } catch (e) { st.lu = {f, codes: [], lues: 0}; } }
       st.preview();
     });
     mois.addEventListener('change', () => st.preview());
@@ -197,7 +201,7 @@
         el('thead', {}, el('tr', {}, ['Mois', 'Produits', 'Entrées', 'Sorties', 'Fichier, déposé le', ''].map((h, i) => el('th', {class: i >= 1 && i <= 3 ? 'n' : null, text: h})))),
         el('tbody', {}, rows))) : el('p', {class: 'eff-small', text: 'Aucun listing déposé pour le moment.'}));
     };
-    $('esp-' + E.id).replaceChildren(el('h3', {text: E.titre}),
+    $('esp-' + E.id).replaceChildren(el('h3', {text: E.titre}), el('p', {class: 'eff-small', text: E.note, style: 'margin:-4px 0 10px'}),
       el('div', {class: 'dep'}, el('label', {class: 'eff-field'}, 'Mois concerné', mois), el('label', {class: 'eff-field'}, 'Fichier', file), add),
       prev, err, el('div', {class: 'eff-small', style: 'margin:10px 0 4px', text: `Libellé affiché sur les pages de service : « ${E.mec} »`}), hist);
   }

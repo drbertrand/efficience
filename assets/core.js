@@ -26,6 +26,19 @@
   const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
   /* Liste code + libellé (hors GHS, LPPR, correspondance UF) : 2 premières colonnes, en-tête ignoré. */
+  /* Listing des médicaments hors-GHS (format fixe) : code produit en colonne A, « oui » en colonne D pour un médicament hors GHS ;
+     libellé pris en colonne B s'il y a du texte. Renvoie les produits retenus et le nombre de lignes produit lues. */
+  E.parseHorsGHS = (wb) => {
+    const out = new Map(); let lues = 0;
+    for (const r of rowsOf(wb)) {
+      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
+      if (!Number.isFinite(code)) continue;
+      lues++;
+      if (norm(r[3]) !== 'oui') continue;
+      out.set(code, {code, libelle: String(r[1] == null ? '' : r[1]).trim()});
+    }
+    return {codes: [...out.values()], lues};
+  };
   E.parseList = (wb) => {
     const m = new Map();
     for (const r of rowsOf(wb)) {
