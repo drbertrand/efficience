@@ -7,7 +7,7 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202612061545">
+<link rel="stylesheet" href="assets/style.css?v=202612061550">
 <style>
   .esp { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; background: var(--surface); }
   .esp > h3 { margin: 0 0 10px; }
@@ -81,8 +81,8 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202612061545"></script>
-<script src="assets/core.js?v=202612061545"></script>
+<script src="assets/xlsx.full.min.js?v=202612061550"></script>
+<script src="assets/core.js?v=202612061550"></script>
 <script>
 (async function () {
   'use strict';
@@ -131,8 +131,8 @@
   const ESPACES = [
     {id: 'med', mec: 'Médicament hors-GHS', titre: 'Médicaments hors-GHS', note: 'Fichier au format habituel : code produit en colonne A ; seuls les produits avec « oui » en colonne D (hors-GHS) sont retenus.',
       lire: (wb) => EFF.parseHorsGHS(wb), vide: 'aucun produit avec « oui » en colonne D (code produit attendu en colonne A).'},
-    {id: 'dms', mec: 'DMS LPPR + remb en sus', titre: 'DMS LPPR et intra-GHS remboursés', note: 'Fichier Excel ou CSV : code produit en 1re colonne, libellé en 2e (les lignes sans code numérique, comme les titres, sont ignorées).',
-      lire: (wb) => { const c = EFF.parseList(wb); return {codes: c, lues: c.length}; }, vide: 'aucun produit lu (première colonne : code numérique attendu).'}];
+    {id: 'dms', mec: 'DMS LPPR + remb en sus', titre: 'DMS LPPR et intra-GHS remboursés', note: 'Fichier au format habituel : code produit en colonne A ; sont retenus les produits avec « oui » en colonne E (LPPR) ou en colonne F (intra-GHS remboursé).',
+      lire: (wb) => EFF.parseDMSSus(wb), vide: 'aucun produit avec « oui » en colonne E ou F (code produit attendu en colonne A).'}];
   const mecanismes = () => [...new Set([...ESPACES.map((e) => e.mec), ...REL.map((r) => r.mecanisme)])];
   const relevesDe = (mec) => REL.filter((r) => r.mecanisme === mec).sort((a, b) => (a.mois < b.mois ? -1 : 1));
   const precedent = (mec, mois) => relevesDe(mec).filter((r) => r.mois < mois).pop() || null;
@@ -144,7 +144,7 @@
   const ouverts = new Set();
   const btn = (t, f) => el('button', {class: 'eff-btn ghost', type: 'button', text: t, onclick: f});
   const liste = (titre, items, cls) => el('div', {}, el('b', {class: cls, text: `${titre} (${items.length})`}),
-    items.length ? el('ul', {}, items.map((c) => el('li', {text: `${c.code} ${c.libelle || ''}`}))) : el('p', {class: 'eff-small', text: 'Aucun.'}));
+    items.length ? el('ul', {}, items.map((c) => el('li', {text: `${c.code} ${c.libelle || ''}${c.type ? ' — ' + c.type : ''}`}))) : el('p', {class: 'eff-small', text: 'Aucun.'}));
 
   /* Un espace de dépôt mensuel par mécanisme (médicaments hors-GHS, DMS) */
   const etatEsp = {};
@@ -158,7 +158,7 @@
       if (!st.lu) { prev.replaceChildren(); return; }
       if (!st.lu.codes.length) { prev.replaceChildren(el('span', {class: 'eff-err', text: `${st.lu.f.name} : ${E.vide}`})); return; }
       const m = mois.value, p = m ? precedent(E.mec, m) : null;
-      const parts = [el('b', {text: `${st.lu.codes.length} produits retenus`}), st.lu.lues > st.lu.codes.length ? ` sur ${st.lu.lues} lignes produit` : '', ` (ex. ${st.lu.codes.slice(0, 2).map((c) => (c.code + ' ' + (c.libelle || '')).trim()).join(' ; ')})`];
+      const parts = [el('b', {text: `${st.lu.codes.length} produits retenus`}), st.lu.lues > st.lu.codes.length ? ` sur ${st.lu.lues} lignes produit` : '', st.lu.lppr != null ? ` (${st.lu.lppr} LPPR, ${st.lu.intra} intra-GHS remboursés)` : '', ` (ex. ${st.lu.codes.slice(0, 2).map((c) => (c.code + ' ' + (c.libelle || '')).trim()).join(' ; ')})`];
       if (m) {
         if (p) { const e = ecarts({codes: st.lu.codes}, p); parts.push(' — par rapport à ' + EFF.moisTexte(p.mois) + ' : ', el('span', {class: 'in', text: `${e.entrees.length} entrée${e.entrees.length > 1 ? 's' : ''}`}), ', ', el('span', {class: 'out', text: `${e.sorties.length} sortie${e.sorties.length > 1 ? 's' : ''}`}), '.'); }
         else parts.push(' — premier listing de cette rubrique.');
@@ -168,7 +168,7 @@
     };
     file.addEventListener('change', async () => {
       const f = file.files[0]; st.lu = null; err.textContent = '';
-      if (f) { try { const r = E.lire(await EFF.readWorkbook(f)); st.lu = {f, codes: r.codes, lues: r.lues}; } catch (e) { st.lu = {f, codes: [], lues: 0}; } }
+      if (f) { try { const r = E.lire(await EFF.readWorkbook(f)); st.lu = {f, ...r}; } catch (e) { st.lu = {f, codes: [], lues: 0}; } }
       st.preview();
     });
     mois.addEventListener('change', () => st.preview());

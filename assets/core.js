@@ -52,6 +52,21 @@
     }
     return {lignes: [...m.values()], colonne: null, lues};
   };
+  /* Listing des DMS remboursés en sus (format fixe) : code produit en colonne A, « oui » en colonne E = LPPR, « oui » en colonne F = intra-GHS remboursé ;
+     un produit est retenu si l'une des deux vaut « oui ». Libellé en colonne B. */
+  E.parseDMSSus = (wb) => {
+    const out = new Map(); let lues = 0, lppr = 0, intra = 0;
+    for (const r of rowsOf(wb)) {
+      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
+      if (!Number.isFinite(code)) continue;
+      lues++;
+      const a = norm(r[4]) === 'oui', b = norm(r[5]) === 'oui';
+      if (!a && !b) continue;
+      if (!out.has(code)) { if (a) lppr++; if (b) intra++; }
+      out.set(code, {code, libelle: String(r[1] == null ? '' : r[1]).trim(), type: a && b ? 'LPPR et intra-GHS remboursé' : a ? 'LPPR' : 'intra-GHS remboursé'});
+    }
+    return {codes: [...out.values()], lues, lppr, intra};
+  };
   E.parseList = (wb) => {
     const m = new Map();
     for (const r of rowsOf(wb)) {
