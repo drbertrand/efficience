@@ -7,11 +7,12 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202611301005">
+<link rel="stylesheet" href="assets/style.css?v=202612061530">
 <style>
-  .dep { display: grid; grid-template-columns: 160px minmax(220px, 1.4fr) minmax(200px, 1.2fr) auto; gap: 10px; align-items: end; }
-  #d-mec-sel { width: 100%; }
-  @media (max-width: 860px) { .dep { grid-template-columns: 1fr; } }
+  .esp { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; background: var(--surface); }
+  .esp > h3 { margin: 0 0 10px; }
+  .dep { display: grid; grid-template-columns: 170px minmax(220px, 1fr) auto; gap: 10px; align-items: end; }
+  @media (max-width: 760px) { .dep { grid-template-columns: 1fr; } }
   .dep-prev { font-size: .88rem; margin-top: 8px; }
   .mec { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
   .mec-h { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-bottom: 8px; }
@@ -45,39 +46,22 @@
     <header class="eff-head">
       <p class="eff-kicker">Pharmacie clinique · CHG</p>
       <h1>Référentiels administratifs <span class="eff-annee" id="annee"></span></h1>
-      <p class="eff-sub">Chaque mois, déposez pour chaque mécanisme de remboursement en sus du séjour (liste en sus, LPPR, accès précoce…) la liste à jour des produits concernés. Les produits entrés et sortis sont déduits de la comparaison avec le mois précédent, et toutes les pages de service en tiennent compte.</p>
+      <p class="eff-sub">Listings mensuels des produits remboursés en sus du séjour et conditionnements des médicaments et DMS, utilisés par toutes les pages de service.</p>
     </header>
 
     <div class="eff-steps">
       <section class="eff-step">
-        <h2>Dépôt mensuel des produits remboursés en sus</h2>
-        <p class="eff-note">Fichier Excel ou CSV : code produit en 1re colonne, libellé en 2e (les lignes sans code numérique, comme les titres, sont ignorées). Un relevé vaut pour son mois et les suivants, jusqu’au relevé suivant du même mécanisme. Pour un mécanisme nouveau, déposez d’abord le mois où il commence.</p>
-        <div class="dep">
-          <label class="eff-field">Mois concerné<input class="eff-input" type="month" id="d-mois"></label>
-          <label class="eff-field">Mécanisme de remboursement en sus<select class="eff-select" id="d-mec-sel"></select><input class="eff-input" id="d-mec" placeholder="Nom du nouveau mécanisme" hidden style="margin-top:6px"></label>
-          <label class="eff-field">Fichier<input type="file" id="d-file" accept=".xlsx,.xls,.csv"></label>
-          <button class="eff-btn" type="button" id="d-add">Ajouter</button>
-        </div>
-        <div class="dep-prev" id="d-prev" role="status"></div>
-        <p class="eff-err" id="d-err" role="alert"></p>
+        <h2>Listing des produits remboursés en sus</h2>
+        <p class="eff-note">Chaque mois, déposez le listing à jour. Fichier Excel ou CSV : code produit en 1re colonne, libellé en 2e (les lignes sans code numérique, comme les titres, sont ignorées). Un listing vaut pour son mois et les suivants, jusqu’au listing suivant ; les produits entrés et sortis sont déduits de la comparaison avec le mois précédent.</p>
+        <div class="esp" id="esp-med"></div>
+        <div class="esp" id="esp-dms"></div>
       </section>
 
       <section class="eff-step">
-        <h2>Mécanismes et évolution mois par mois</h2>
-        <div id="mecanismes"></div>
-      </section>
-
-      <section class="eff-step">
-        <h2>Unités par boîte</h2>
-        <p class="eff-note">Listings des médicaments et des DMS indiquant le nombre d’unités par boîte, affiché dans l’analyse des dotations de toutes les pages de service, pour aider le pharmacien à arrondir. Colonnes attendues : code produit, libellé, nombre d’unités par boîte (repérées par leur titre). Plusieurs fichiers possibles : pour un même produit, seule la dernière valeur chargée est conservée.</p>
-        <label class="eff-field">Fichier(s)<input type="file" id="cond-file" accept=".xlsx,.xls,.csv" multiple></label>
-        <div id="cond-msg" class="eff-small" role="status"></div>
-        <div id="cond-files" class="eff-small"></div>
-        <div class="eff-row" style="align-items:flex-end">
-          <label class="eff-field">Filtrer<input class="eff-input" id="cond-q" placeholder="code ou libellé" style="max-width:280px"></label>
-          <span class="eff-small" id="cond-count"></span>
-        </div>
-        <div class="ref-scroll" id="cond-table"></div>
+        <h2>Conditionnement des médicaments et DMS</h2>
+        <p class="eff-note">Nombre d’unités par boîte, affiché dans l’analyse des dotations de toutes les pages de service pour aider le pharmacien à arrondir. Colonnes attendues : code produit, libellé, nombre d’unités par boîte (repérées par leur titre). Plusieurs fichiers possibles : pour un même produit, seule la dernière valeur chargée est conservée.</p>
+        <div class="esp" id="cond-med"></div>
+        <div class="esp" id="cond-dms"></div>
       </section>
 
       <section class="eff-step">
@@ -97,8 +81,8 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202611301005"></script>
-<script src="assets/core.js?v=202611301005"></script>
+<script src="assets/xlsx.full.min.js?v=202612061530"></script>
+<script src="assets/core.js?v=202612061530"></script>
 <script>
 (async function () {
   'use strict';
@@ -108,7 +92,7 @@
   try { const m = await (await fetch('data/manifest.json?t=' + Date.now(), {cache: 'no-store'})).json(); const ex = (m.services || []).map((s) => +s.exercice).filter(Boolean); if (ex.length) ANNEE = Math.max(...ex); } catch (e) {}
   const now = new Date(), moisCourant = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const dirty = () => etat() !== PUBLIE;
-  const refresh = () => { $('bar').hidden = !dirty(); renderMec(); renderCond(); search(); preview(); };
+  const refresh = () => { $('bar').hidden = !dirty(); renderMec(); renderCond(); search(); };
   const codeSet = (r) => new Set((r.codes || []).map((c) => c.code));
 
   /* Ancien format (listes avec validité) → relevés mensuels */
@@ -136,7 +120,7 @@
       COND = data.conditionnements || {}; FCOND = data.fichiersCond || [];
       if (Array.isArray(data.releves)) { REL = data.releves; PUBLIE = etat(); }
       else { REL = depuisListes(data.listes); PUBLIE = JSON.stringify({REL: [], COND, FCOND}); }
-      $('lock').hidden = true; $('app').hidden = false; $('annee').textContent = 'Année d’analyse ' + ANNEE; $('d-mois').value = moisCourant;
+      $('lock').hidden = true; $('app').hidden = false; $('annee').textContent = 'Année d’analyse ' + ANNEE;
       refresh();
     } catch (e) {
       $('err').textContent = e.message === 'absent' ? 'Cet espace n’est pas encore configuré (page d’administration).' : (e.message || 'Chargement impossible.');
@@ -144,15 +128,8 @@
     }
   });
 
-  const MEC_BASE = ['Médicament hors-GHS', 'DMS LPPR + remb en sus'];
-  const mecanismes = () => [...new Set(REL.map((r) => r.mecanisme))].sort((a, b) => a.localeCompare(b, 'fr'));
-  const mecChoisi = () => ($('d-mec-sel').value === '__autre' ? $('d-mec').value.trim() : $('d-mec-sel').value);
-  function remplirMec() {
-    const sel = $('d-mec-sel'), cur = sel.value, liste = [...new Set([...MEC_BASE, ...mecanismes()])];
-    sel.replaceChildren(...liste.map((m) => el('option', {value: m, text: m})), el('option', {value: '__autre', text: 'Autre mécanisme (à préciser)…'}));
-    sel.value = [...sel.options].some((o) => o.value === cur) ? cur : liste[0];
-    $('d-mec').hidden = sel.value !== '__autre';
-  }
+  const ESPACES = [{id: 'med', mec: 'Médicament hors-GHS', titre: 'Médicaments hors-GHS'}, {id: 'dms', mec: 'DMS LPPR + remb en sus', titre: 'DMS LPPR et intra-GHS remboursés'}];
+  const mecanismes = () => [...new Set([...ESPACES.map((e) => e.mec), ...REL.map((r) => r.mecanisme)])];
   const relevesDe = (mec) => REL.filter((r) => r.mecanisme === mec).sort((a, b) => (a.mois < b.mois ? -1 : 1));
   const precedent = (mec, mois) => relevesDe(mec).filter((r) => r.mois < mois).pop() || null;
   const ecarts = (r, prev) => {
@@ -160,109 +137,115 @@
     const a = codeSet(prev), b = codeSet(r);
     return {entrees: (r.codes || []).filter((c) => !a.has(c.code)), sorties: (prev.codes || []).filter((c) => !b.has(c.code))};
   };
-
-  /* Dépôt */
-  let LU = null;
-  $('d-file').addEventListener('change', async () => {
-    const f = $('d-file').files[0]; LU = null; $('d-err').textContent = '';
-    if (f) { try { const codes = EFF.parseList(await EFF.readWorkbook(f)); LU = {f, codes}; } catch (e) { LU = {f, codes: []}; } }
-    preview();
-  });
-  $('d-mec').addEventListener('input', preview); $('d-mois').addEventListener('change', preview);
-  $('d-mec-sel').addEventListener('change', () => { $('d-mec').hidden = $('d-mec-sel').value !== '__autre'; if (!$('d-mec').hidden) $('d-mec').focus(); preview(); });
-  function preview() {
-    const node = $('d-prev');
-    if (!LU) { node.replaceChildren(); return; }
-    if (!LU.codes.length) { node.replaceChildren(el('span', {class: 'eff-err', text: `${LU.f.name} : aucun produit lu (première colonne : code numérique attendu).`})); return; }
-    const mec = mecChoisi(), mois = $('d-mois').value, prev = mec && mois ? precedent(mec, mois) : null;
-    const parts = [el('b', {text: `${LU.codes.length} produits lus`}), ` (ex. ${LU.codes.slice(0, 2).map((c) => c.code + ' ' + c.libelle).join(' ; ')})`];
-    if (mec && mois) {
-      const ex = REL.find((r) => r.mecanisme === mec && r.mois === mois);
-      if (prev) { const e = ecarts({codes: LU.codes}, prev); parts.push(' — par rapport à ' + EFF.moisTexte(prev.mois) + ' : ', el('span', {class: 'in', text: `${e.entrees.length} entrée${e.entrees.length > 1 ? 's' : ''}`}), ', ', el('span', {class: 'out', text: `${e.sorties.length} sortie${e.sorties.length > 1 ? 's' : ''}`}), '.'); }
-      else parts.push(mecanismes().includes(mec) ? ' — aucun relevé antérieur pour ce mécanisme.' : ' — nouveau mécanisme.');
-      if (ex) parts.push(el('div', {class: 'eff-err', text: `Un relevé existe déjà pour ${EFF.moisTexte(mois)} : il sera remplacé.`}));
-    }
-    node.replaceChildren(...parts);
-  }
-  $('d-add').addEventListener('click', () => {
-    $('d-err').textContent = '';
-    const mec = mecChoisi(), mois = $('d-mois').value;
-    if (!mois) { $('d-err').textContent = 'Indiquez le mois concerné.'; return; }
-    if (!mec) { $('d-err').textContent = 'Indiquez le mécanisme de remboursement.'; return; }
-    if (!LU || !LU.codes.length) { $('d-err').textContent = 'Choisissez un fichier contenant des produits.'; return; }
-    const i = REL.findIndex((r) => r.mecanisme === mec && r.mois === mois);
-    const rel = {id: EFF.genKey().slice(0, 10), mecanisme: mec, mois, fichier: LU.f.name, depose: new Date().toISOString(), codes: LU.codes};
-    if (i >= 0) REL.splice(i, 1, rel); else REL.push(rel);
-    LU = null; $('d-file').value = ''; $('d-mec').value = ''; ouverts.add(rel.id); remplirMec(); $('d-mec-sel').value = mec; $('d-mec').hidden = true;
-    refresh();
-    const card = document.querySelector(`[data-mec="${CSS.escape(mec)}"]`); if (card) card.scrollIntoView({behavior: 'smooth', block: 'start'});
-  });
-
-  /* Mécanismes */
   const ouverts = new Set();
+  const btn = (t, f) => el('button', {class: 'eff-btn ghost', type: 'button', text: t, onclick: f});
   const liste = (titre, items, cls) => el('div', {}, el('b', {class: cls, text: `${titre} (${items.length})`}),
     items.length ? el('ul', {}, items.map((c) => el('li', {text: `${c.code} ${c.libelle || ''}`}))) : el('p', {class: 'eff-small', text: 'Aucun.'}));
-  function renderMec() {
-    remplirMec();
-    if (!REL.length) { $('mecanismes').replaceChildren(el('p', {class: 'eff-small', text: 'Aucun relevé pour le moment.'})); return; }
-    const btn = (t, f) => el('button', {class: 'eff-btn ghost', type: 'button', text: t, onclick: f});
-    $('mecanismes').replaceChildren(...mecanismes().map((mec) => {
-      const rs = relevesDe(mec), der = rs[rs.length - 1], rows = [];
+
+  /* Un espace de dépôt mensuel par mécanisme (médicaments hors-GHS, DMS) */
+  const etatEsp = {};
+  function construireEspace(E) {
+    const st = etatEsp[E.id] = {lu: null};
+    const mois = el('input', {class: 'eff-input', type: 'month', value: moisCourant});
+    const file = el('input', {type: 'file', accept: '.xlsx,.xls,.csv'});
+    const add = el('button', {class: 'eff-btn', type: 'button', text: 'Ajouter'});
+    const prev = el('div', {class: 'dep-prev', role: 'status'}), err = el('p', {class: 'eff-err', role: 'alert'}), hist = el('div');
+    st.preview = () => {
+      if (!st.lu) { prev.replaceChildren(); return; }
+      if (!st.lu.codes.length) { prev.replaceChildren(el('span', {class: 'eff-err', text: `${st.lu.f.name} : aucun produit lu (première colonne : code numérique attendu).`})); return; }
+      const m = mois.value, p = m ? precedent(E.mec, m) : null;
+      const parts = [el('b', {text: `${st.lu.codes.length} produits lus`}), ` (ex. ${st.lu.codes.slice(0, 2).map((c) => c.code + ' ' + c.libelle).join(' ; ')})`];
+      if (m) {
+        if (p) { const e = ecarts({codes: st.lu.codes}, p); parts.push(' — par rapport à ' + EFF.moisTexte(p.mois) + ' : ', el('span', {class: 'in', text: `${e.entrees.length} entrée${e.entrees.length > 1 ? 's' : ''}`}), ', ', el('span', {class: 'out', text: `${e.sorties.length} sortie${e.sorties.length > 1 ? 's' : ''}`}), '.'); }
+        else parts.push(' — premier listing de cette rubrique.');
+        if (REL.some((r) => r.mecanisme === E.mec && r.mois === m)) parts.push(el('div', {class: 'eff-err', text: `Un listing existe déjà pour ${EFF.moisTexte(m)} : il sera remplacé.`}));
+      }
+      prev.replaceChildren(...parts);
+    };
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; st.lu = null; err.textContent = '';
+      if (f) { try { st.lu = {f, codes: EFF.parseList(await EFF.readWorkbook(f))}; } catch (e) { st.lu = {f, codes: []}; } }
+      st.preview();
+    });
+    mois.addEventListener('change', () => st.preview());
+    add.addEventListener('click', () => {
+      err.textContent = '';
+      if (!mois.value) { err.textContent = 'Indiquez le mois concerné.'; return; }
+      if (!st.lu || !st.lu.codes.length) { err.textContent = 'Choisissez un fichier contenant des produits.'; return; }
+      const i = REL.findIndex((r) => r.mecanisme === E.mec && r.mois === mois.value);
+      const rel = {id: EFF.genKey().slice(0, 10), mecanisme: E.mec, mois: mois.value, fichier: st.lu.f.name, depose: new Date().toISOString(), codes: st.lu.codes};
+      if (i >= 0) REL.splice(i, 1, rel); else REL.push(rel);
+      st.lu = null; file.value = ''; ouverts.add(rel.id); refresh();
+    });
+    st.render = () => {
+      const rs = relevesDe(E.mec), rows = [];
       [...rs].reverse().forEach((r) => {
-        const e = ecarts(r, precedent(mec, r.mois));
+        const e = ecarts(r, precedent(E.mec, r.mois));
         rows.push(el('tr', {},
           el('td', {}, el('b', {text: EFF.moisTexte(r.mois)})), el('td', {class: 'n', text: EFF.num((r.codes || []).length)}),
           el('td', {class: 'n'}, e ? el('span', {class: e.entrees.length ? 'in' : null, text: (e.entrees.length ? '+' : '') + e.entrees.length}) : '—'),
           el('td', {class: 'n'}, e ? el('span', {class: e.sorties.length ? 'out' : null, text: (e.sorties.length ? '−' : '') + e.sorties.length}) : '—'),
           el('td', {class: 'eff-small', text: `${r.fichier || '—'}${r.depose ? ' · ' + new Date(r.depose).toLocaleDateString('fr-FR') : ''}`}),
           el('td', {}, el('div', {class: 'ref-actions'},
-            btn(ouverts.has(r.id) ? 'Masquer' : 'Détail', () => { if (ouverts.has(r.id)) ouverts.delete(r.id); else ouverts.add(r.id); renderMec(); }),
-            btn('Supprimer', () => { if (confirm(`Supprimer le relevé de ${EFF.moisTexte(r.mois)} (${mec}) ?`)) { REL.splice(REL.indexOf(r), 1); refresh(); } })))));
+            btn(ouverts.has(r.id) ? 'Masquer' : 'Détail', () => { if (ouverts.has(r.id)) ouverts.delete(r.id); else ouverts.add(r.id); st.render(); }),
+            btn('Supprimer', () => { if (confirm(`Supprimer le listing de ${EFF.moisTexte(r.mois)} (${E.titre}) ?`)) { REL.splice(REL.indexOf(r), 1); refresh(); } })))));
         if (ouverts.has(r.id)) rows.push(el('tr', {class: 'det'}, el('td', {colspan: '6'},
           e ? el('div', {class: 'det-g'}, liste('Entrés au remboursement en sus à partir de ce mois', e.entrees, 'in'), liste('Sortis du remboursement en sus ce mois-ci', e.sorties, 'out'))
-            : el('div', {}, el('p', {class: 'eff-small', text: 'Premier relevé de ce mécanisme : remboursé en sus à partir de ce mois.'}), liste('Produits', r.codes || [], null)))));
+            : el('div', {}, el('p', {class: 'eff-small', text: 'Premier listing de cette rubrique : remboursé en sus à partir de ce mois.'}), liste('Produits', r.codes || [], null)))));
       });
-      return el('div', {class: 'mec', 'data-mec': mec},
-        el('div', {class: 'mec-h'}, el('h3', {text: mec}), el('span', {class: 'eff-small', text: `${rs.length} relevé${rs.length > 1 ? 's' : ''} · dernier : ${EFF.moisTexte(der.mois)} · ${EFF.num((der.codes || []).length)} produits`}),
-          btn('Renommer', () => { const n = (prompt('Nouveau nom du mécanisme (affiché sur les pages de service) :', mec) || '').trim(); if (n && n !== mec) { REL.forEach((r) => { if (r.mecanisme === mec) r.mecanisme = n; }); refresh(); } })),
-        el('div', {class: 'eff-tw'}, el('table', {class: 'eff-table'},
-          el('thead', {}, el('tr', {}, ['Mois', 'Produits', 'Entrées', 'Sorties', 'Fichier, déposé le', ''].map((h, i) => el('th', {class: i >= 1 && i <= 3 ? 'n' : null, text: h})))),
-          el('tbody', {}, rows))));
-    }));
+      hist.replaceChildren(rs.length ? el('div', {class: 'eff-tw'}, el('table', {class: 'eff-table'},
+        el('thead', {}, el('tr', {}, ['Mois', 'Produits', 'Entrées', 'Sorties', 'Fichier, déposé le', ''].map((h, i) => el('th', {class: i >= 1 && i <= 3 ? 'n' : null, text: h})))),
+        el('tbody', {}, rows))) : el('p', {class: 'eff-small', text: 'Aucun listing déposé pour le moment.'}));
+    };
+    $('esp-' + E.id).replaceChildren(el('h3', {text: E.titre}),
+      el('div', {class: 'dep'}, el('label', {class: 'eff-field'}, 'Mois concerné', mois), el('label', {class: 'eff-field'}, 'Fichier', file), add),
+      prev, err, el('div', {class: 'eff-small', style: 'margin:10px 0 4px', text: `Libellé affiché sur les pages de service : « ${E.mec} »`}), hist);
   }
+  function renderMec() { ESPACES.forEach((E) => { if (!etatEsp[E.id]) construireEspace(E); etatEsp[E.id].render(); etatEsp[E.id].preview(); }); }
 
-  /* Unités par boîte */
-  $('cond-file').addEventListener('change', async (ev) => {
-    const files = [...ev.target.files]; if (!files.length) return;
-    const out = [];
-    for (const f of files) {
-      let r; try { r = EFF.parseCond(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: []}; }
-      if (!r.lignes.length) { out.push(el('div', {class: 'eff-err', text: `${f.name} : aucune valeur lue (colonnes code et nombre d’unités par boîte attendues).`})); continue; }
-      const date = new Date().toISOString();
-      let maj = 0, nouv = 0;
-      r.lignes.forEach((x) => { const old = COND[x.code]; if (old) { if (old.u !== x.u) maj++; } else nouv++; COND[x.code] = {u: x.u, libelle: x.libelle || (old && old.libelle) || '', fichier: f.name, date}; });
-      FCOND.push({fichier: f.name, date, n: r.lignes.length, colonne: r.colonne || null});
-      out.push(el('div', {class: 'eff-ok', text: `${f.name} : ${r.lignes.length} produits lus${r.colonne ? ` (colonne « ${r.colonne} »)` : ''} — ${nouv} nouveaux, ${maj} valeurs modifiées. Ex. : ${r.lignes.slice(0, 3).map((x) => `${x.code} ${x.libelle} → ${x.u}`).join(' ; ')}`}));
-    }
-    $('cond-msg').replaceChildren(...out); ev.target.value = ''; refresh();
-  });
-  function renderCond() {
-    const all = Object.entries(COND).map(([code, v]) => ({code: +code, ...v}));
-    $('cond-files').replaceChildren(FCOND.length ? el('p', {}, 'Fichiers chargés : ', FCOND.map((f, i) => [i ? ' · ' : '', `${f.fichier} (${EFF.num(f.n)} produits, ${new Date(f.date).toLocaleDateString('fr-FR')})`]),
-      ' ', el('button', {class: 'eff-btn ghost', type: 'button', text: 'Tout effacer', style: 'padding:2px 8px;font-size:.8rem', onclick: () => { if (confirm('Effacer toutes les valeurs d’unités par boîte ? Après publication, seule la valeur lue dans le libellé restera affichée.')) { COND = {}; FCOND = []; refresh(); } }})) : '');
-    const q = $('cond-q').value.trim().toUpperCase();
-    const rows = all.filter((r) => !q || String(r.code).startsWith(q) || (r.libelle || '').toUpperCase().includes(q)).sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr') || a.code - b.code);
-    $('cond-count').textContent = all.length ? (q ? `${EFF.num(rows.length)} sur ${EFF.num(all.length)} produits` : `${EFF.num(all.length)} produits`) : '';
-    $('cond-table').hidden = !all.length;
-    if (!all.length) { $('cond-table').replaceChildren(); return; }
-    const shown = rows.slice(0, 1500);
-    $('cond-table').replaceChildren(el('table', {class: 'eff-table'},
-      el('thead', {}, el('tr', {}, ['Code', 'Libellé', 'Unités / boîte', 'Fichier', 'Chargé le'].map((h, i) => el('th', {class: i === 2 ? 'n' : null, text: h})))),
-      el('tbody', {}, shown.map((r) => el('tr', {}, el('td', {text: r.code}), el('td', {text: r.libelle || '—'}), el('td', {class: 'n', text: EFF.num(r.u)}), el('td', {class: 'eff-small', text: r.fichier}), el('td', {class: 'eff-small', text: new Date(r.date).toLocaleDateString('fr-FR')}))))),
-      rows.length > shown.length ? el('p', {class: 'eff-small', style: 'padding:6px 10px', text: `${EFF.num(rows.length - shown.length)} produits de plus : affinez le filtre.`}) : '');
+  /* Conditionnements : un espace pour les médicaments, un pour les DMS */
+  const catDe = (code, v) => (v && v.cat) || (+code >= 200000 ? 'dms' : 'med');
+  const CONDS = [{id: 'med', titre: 'Conditionnement des médicaments'}, {id: 'dms', titre: 'Conditionnement des DMS'}];
+  const etatCond = {};
+  function construireCond(C) {
+    const st = etatCond[C.id] = {};
+    const file = el('input', {type: 'file', accept: '.xlsx,.xls,.csv', multiple: ''}), msg = el('div', {class: 'eff-small', role: 'status'}), fichiers = el('div', {class: 'eff-small'});
+    const q = el('input', {class: 'eff-input', placeholder: 'code ou libellé', style: 'max-width:280px'}), count = el('span', {class: 'eff-small'}), table = el('div', {class: 'ref-scroll'});
+    file.addEventListener('change', async () => {
+      const out = [];
+      for (const f of [...file.files]) {
+        let r; try { r = EFF.parseCond(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: []}; }
+        if (!r.lignes.length) { out.push(el('div', {class: 'eff-err', text: `${f.name} : aucune valeur lue (colonnes code et nombre d’unités par boîte attendues).`})); continue; }
+        const date = new Date().toISOString(); let maj = 0, nouv = 0;
+        r.lignes.forEach((x) => { const old = COND[x.code]; if (old) { if (old.u !== x.u) maj++; } else nouv++; COND[x.code] = {u: x.u, libelle: x.libelle || (old && old.libelle) || '', fichier: f.name, date, cat: C.id}; });
+        FCOND.push({fichier: f.name, date, n: r.lignes.length, colonne: r.colonne || null, cat: C.id});
+        out.push(el('div', {class: 'eff-ok', text: `${f.name} : ${r.lignes.length} produits lus${r.colonne ? ` (colonne « ${r.colonne} »)` : ''} — ${nouv} nouveaux, ${maj} valeurs modifiées. Ex. : ${r.lignes.slice(0, 3).map((x) => `${x.code} ${x.libelle} → ${x.u}`).join(' ; ')}`}));
+      }
+      msg.replaceChildren(...out); file.value = ''; refresh();
+    });
+    q.addEventListener('input', () => st.render());
+    st.render = () => {
+      const all = Object.entries(COND).filter(([k, v]) => catDe(k, v) === C.id).map(([code, v]) => ({code: +code, ...v}));
+      const fl = FCOND.filter((f) => (f.cat || 'med') === C.id);
+      fichiers.replaceChildren(fl.length ? el('p', {}, 'Fichiers chargés : ', fl.map((f, i) => [i ? ' · ' : '', `${f.fichier} (${EFF.num(f.n)} produits, ${new Date(f.date).toLocaleDateString('fr-FR')})`]), ' ',
+        el('button', {class: 'eff-btn ghost', type: 'button', text: 'Tout effacer', style: 'padding:2px 8px;font-size:.8rem', onclick: () => {
+          if (!confirm(`Effacer tous les ${C.titre.toLowerCase()} ? Après publication, seule la valeur lue dans le libellé restera affichée.`)) return;
+          Object.keys(COND).forEach((k) => { if (catDe(k, COND[k]) === C.id) delete COND[k]; }); FCOND = FCOND.filter((f) => (f.cat || 'med') !== C.id); refresh(); }})) : '');
+      const t = q.value.trim().toUpperCase();
+      const rows = all.filter((r) => !t || String(r.code).startsWith(t) || (r.libelle || '').toUpperCase().includes(t)).sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr') || a.code - b.code);
+      count.textContent = all.length ? (t ? `${EFF.num(rows.length)} sur ${EFF.num(all.length)} produits` : `${EFF.num(all.length)} produits`) : '';
+      table.hidden = !all.length;
+      if (!all.length) { table.replaceChildren(); return; }
+      const shown = rows.slice(0, 1500);
+      table.replaceChildren(el('table', {class: 'eff-table'},
+        el('thead', {}, el('tr', {}, ['Code', 'Libellé', 'Unités / boîte', 'Fichier', 'Chargé le'].map((h, i) => el('th', {class: i === 2 ? 'n' : null, text: h})))),
+        el('tbody', {}, shown.map((r) => el('tr', {}, el('td', {text: r.code}), el('td', {text: r.libelle || '—'}), el('td', {class: 'n', text: EFF.num(r.u)}), el('td', {class: 'eff-small', text: r.fichier}), el('td', {class: 'eff-small', text: new Date(r.date).toLocaleDateString('fr-FR')}))))),
+        rows.length > shown.length ? el('p', {class: 'eff-small', style: 'padding:6px 10px', text: `${EFF.num(rows.length - shown.length)} produits de plus : affinez le filtre.`}) : '');
+    };
+    $('cond-' + C.id).replaceChildren(el('h3', {text: C.titre}), el('label', {class: 'eff-field'}, 'Fichier(s)', file), msg, fichiers,
+      el('div', {class: 'eff-row', style: 'align-items:flex-end'}, el('label', {class: 'eff-field'}, 'Filtrer', q), count), table);
   }
-  $('cond-q').addEventListener('input', renderCond);
-
+  function renderCond() { CONDS.forEach((C) => { if (!etatCond[C.id]) construireCond(C); etatCond[C.id].render(); }); }
 
   /* Recherche */
   function search() {
