@@ -7,10 +7,11 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202612061555">
+<link rel="stylesheet" href="assets/style.css?v=202612061605">
 <style>
   .esp { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; background: var(--surface); }
   .esp > h3 { margin: 0 0 10px; }
+  .eff-fmt { background: #fdecec; border: 1px solid #f3b9b9; border-radius: 8px; padding: 8px 10px; margin-top: 6px; }
   .dep { display: grid; grid-template-columns: 170px minmax(220px, 1fr) auto; gap: 10px; align-items: end; }
   @media (max-width: 760px) { .dep { grid-template-columns: 1fr; } }
   .dep-prev { font-size: .88rem; margin-top: 8px; }
@@ -81,8 +82,8 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202612061555"></script>
-<script src="assets/core.js?v=202612061555"></script>
+<script src="assets/xlsx.full.min.js?v=202612061605"></script>
+<script src="assets/core.js?v=202612061605"></script>
 <script>
 (async function () {
   'use strict';
@@ -156,7 +157,7 @@
     const prev = el('div', {class: 'dep-prev', role: 'status'}), err = el('p', {class: 'eff-err', role: 'alert'}), hist = el('div');
     st.preview = () => {
       if (!st.lu) { prev.replaceChildren(); return; }
-      if (!st.lu.codes.length) { prev.replaceChildren(el('span', {class: 'eff-err', text: `${st.lu.f.name} : ${E.vide}`})); return; }
+      if (st.lu.erreur || !st.lu.codes.length) { prev.replaceChildren(el('div', {class: 'eff-err eff-fmt', text: `${st.lu.f.name} — ${st.lu.erreur || E.vide}`})); return; }
       const m = mois.value, p = m ? precedent(E.mec, m) : null;
       const parts = [el('b', {text: `${st.lu.codes.length} produits retenus`}), st.lu.lues > st.lu.codes.length ? ` sur ${st.lu.lues} lignes produit` : '', st.lu.lppr != null ? ` (${st.lu.lppr} LPPR, ${st.lu.intra} intra-GHS remboursés)` : '', ` (ex. ${st.lu.codes.slice(0, 2).map((c) => (c.code + ' ' + (c.libelle || '')).trim()).join(' ; ')})`];
       if (m) {
@@ -175,7 +176,8 @@
     add.addEventListener('click', () => {
       err.textContent = '';
       if (!mois.value) { err.textContent = 'Indiquez le mois concerné.'; return; }
-      if (!st.lu || !st.lu.codes.length) { err.textContent = 'Choisissez un fichier contenant des produits.'; return; }
+      if (!st.lu) { err.textContent = 'Choisissez un fichier.'; return; }
+      if (st.lu.erreur || !st.lu.codes.length) { err.textContent = 'Ce fichier ne correspond pas au format attendu : il n’a pas été ajouté.'; return; }
       const i = REL.findIndex((r) => r.mecanisme === E.mec && r.mois === mois.value);
       const rel = {id: EFF.genKey().slice(0, 10), mecanisme: E.mec, mois: mois.value, fichier: st.lu.f.name, depose: new Date().toISOString(), codes: st.lu.codes};
       if (i >= 0) REL.splice(i, 1, rel); else REL.push(rel);
@@ -221,7 +223,7 @@
       const out = [];
       for (const f of [...file.files]) {
         let r; try { r = C.lire(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: []}; }
-        if (!r.lignes.length) { out.push(el('div', {class: 'eff-err', text: `${f.name} : ${C.vide}`})); continue; }
+        if (r.erreur || !r.lignes.length) { out.push(el('div', {class: 'eff-err eff-fmt', text: `${f.name} — ${r.erreur || C.vide} Fichier non chargé.`})); continue; }
         const date = new Date().toISOString(); let maj = 0, nouv = 0;
         r.lignes.forEach((x) => { const old = COND[x.code]; if (old) { if (old.u !== x.u) maj++; } else nouv++; COND[x.code] = {u: x.u, libelle: x.libelle || (old && old.libelle) || '', fichier: f.name, date, cat: C.id}; });
         FCOND.push({fichier: f.name, date, n: r.lignes.length, colonne: r.colonne || null, cat: C.id});

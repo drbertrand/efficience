@@ -26,46 +26,67 @@
   const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
   /* Liste code + libellé (hors GHS, LPPR, correspondance UF) : 2 premières colonnes, en-tête ignoré. */
-  /* Listing des médicaments hors-GHS (format fixe) : code produit en colonne A, « oui » en colonne D pour un médicament hors GHS ;
-     libellé pris en colonne B s'il y a du texte. Renvoie les produits retenus et le nombre de lignes produit lues. */
+  /* ---------- Fichiers des référentiels administratifs, au format fixe ----------
+     Chaque lecture vérifie le format : codes produit numériques en colonne A, et dans les colonnes de contrôle uniquement les
+     valeurs attendues (« oui » / « non » / vide, ou un nombre / vide). Si le format ne correspond pas, la lecture renvoie
+     une erreur détaillée et le fichier est refusé. */
+  const COL = (i) => String.fromCharCode(65 + i);
+  const lignesNum = (wb) => {
+    const out = [], plus = wb.SheetNames.length > 1;
+    for (const name of wb.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, defval: null, blankrows: true});
+      rows.forEach((r, i) => { if (r && r.some((v) => v != null && String(v).trim() !== '')) out.push({r, ou: (plus ? `onglet « ${name} », ` : '') + `ligne ${i + 1}`}); });
+    }
+    return out;
+  };
+  /* controles : [{col, type: 'ouinon' | 'nombre', nom}] ; renvoie {produits: [{code, libelle, r}], erreur} */
+  const lireFormat = (wb, controles, attendu) => {
+    const L = lignesNum(wb), produits = [], anomalies = [];
+    for (const {r, ou} of L) {
+      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
+      if (!Number.isFinite(code) || !/^\s*\d+\s*$/.test(String(r[0]))) continue;
+      produits.push({code, libelle: String(r[1] == null ? '' : r[1]).trim(), r});
+      for (const c of controles) {
+        const v = r[c.col], t = String(v == null ? '' : v).trim();
+        if (!t) continue;
+        const ok = c.type === 'ouinon' ? ['oui', 'non'].includes(norm(t)) : Number.isFinite(parseFloat(t.replace(',', '.'))) && parseFloat(t.replace(',', '.')) >= 0;
+        if (!ok) anomalies.push(`${ou}, colonne ${COL(c.col)} : « ${t.slice(0, 30)} »`);
+      }
+    }
+    const fmt = `Format attendu : ${attendu}.`;
+    if (!produits.length) return {produits, erreur: `Format non reconnu : aucun code produit numérique en colonne A. ${fmt}`};
+    const seuil = Math.max(3, Math.ceil(produits.length * 0.05));
+    if (anomalies.length >= seuil) return {produits, erreur: `Format non reconnu : ${anomalies.length} valeur${anomalies.length > 1 ? 's' : ''} inattendue${anomalies.length > 1 ? 's' : ''} sur ${produits.length} lignes produit (${anomalies.slice(0, 3).join(' ; ')}${anomalies.length > 3 ? ' ; …' : ''}). ${fmt} Vérifiez que le bon fichier a été choisi.`};
+    return {produits, anomalies, erreur: null};
+  };
   E.parseHorsGHS = (wb) => {
-    const out = new Map(); let lues = 0;
-    for (const r of rowsOf(wb)) {
-      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
-      if (!Number.isFinite(code)) continue;
-      lues++;
-      if (norm(r[3]) !== 'oui') continue;
-      out.set(code, {code, libelle: String(r[1] == null ? '' : r[1]).trim()});
-    }
-    return {codes: [...out.values()], lues};
+    const f = lireFormat(wb, [{col: 3, type: 'ouinon'}], 'code produit en colonne A, « oui » ou « non » en colonne D (hors-GHS)');
+    if (f.erreur) return {codes: [], lues: f.produits.length, erreur: f.erreur};
+    const out = new Map(); f.produits.forEach((p) => { if (norm(p.r[3]) === 'oui') out.set(p.code, {code: p.code, libelle: p.libelle}); });
+    if (!out.size) return {codes: [], lues: f.produits.length, erreur: `Aucun produit avec « oui » en colonne D sur ${f.produits.length} lignes produit. Format attendu : code produit en colonne A, « oui » ou « non » en colonne D (hors-GHS). Vérifiez que le bon fichier a été choisi.`};
+    return {codes: [...out.values()], lues: f.produits.length, anomalies: f.anomalies.length};
   };
-  /* Conditionnements au format fixe : code produit en colonne A, nombre d'unités par boîte dans la colonne indiquée (indice 0 = A), libellé en colonne B. */
-  E.parseCondCol = (wb, col) => {
-    const m = new Map(); let lues = 0;
-    for (const r of rowsOf(wb)) {
-      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
-      if (!Number.isFinite(code)) continue;
-      lues++;
-      const u = parseFloat(String(r[col] == null ? '' : r[col]).replace(',', '.'));
-      if (!(u > 0)) continue;
-      m.set(code, {code, libelle: String(r[1] == null ? '' : r[1]).trim(), u: Math.round(u * 1000) / 1000});
-    }
-    return {lignes: [...m.values()], colonne: null, lues};
-  };
-  /* Listing des DMS remboursés en sus (format fixe) : code produit en colonne A, « oui » en colonne E = LPPR, « oui » en colonne F = intra-GHS remboursé ;
-     un produit est retenu si l'une des deux vaut « oui ». Libellé en colonne B. */
   E.parseDMSSus = (wb) => {
-    const out = new Map(); let lues = 0, lppr = 0, intra = 0;
-    for (const r of rowsOf(wb)) {
-      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
-      if (!Number.isFinite(code)) continue;
-      lues++;
-      const a = norm(r[4]) === 'oui', b = norm(r[5]) === 'oui';
-      if (!a && !b) continue;
-      if (!out.has(code)) { if (a) lppr++; if (b) intra++; }
-      out.set(code, {code, libelle: String(r[1] == null ? '' : r[1]).trim(), type: a && b ? 'LPPR et intra-GHS remboursé' : a ? 'LPPR' : 'intra-GHS remboursé'});
-    }
-    return {codes: [...out.values()], lues, lppr, intra};
+    const f = lireFormat(wb, [{col: 4, type: 'ouinon'}, {col: 5, type: 'ouinon'}], 'code produit en colonne A, « oui » ou « non » en colonne E (LPPR) et en colonne F (intra-GHS remboursé)');
+    if (f.erreur) return {codes: [], lues: f.produits.length, erreur: f.erreur};
+    const out = new Map(); let lppr = 0, intra = 0;
+    f.produits.forEach((p) => {
+      const a = norm(p.r[4]) === 'oui', b = norm(p.r[5]) === 'oui';
+      if (!a && !b) return;
+      if (!out.has(p.code)) { if (a) lppr++; if (b) intra++; }
+      out.set(p.code, {code: p.code, libelle: p.libelle, type: a && b ? 'LPPR et intra-GHS remboursé' : a ? 'LPPR' : 'intra-GHS remboursé'});
+    });
+    if (!out.size) return {codes: [], lues: f.produits.length, erreur: `Aucun produit avec « oui » en colonne E ou F sur ${f.produits.length} lignes produit. Format attendu : code produit en colonne A, « oui » ou « non » en colonne E (LPPR) et en colonne F (intra-GHS remboursé). Vérifiez que le bon fichier a été choisi.`};
+    return {codes: [...out.values()], lues: f.produits.length, lppr, intra, anomalies: f.anomalies.length};
+  };
+  E.parseCondCol = (wb, col) => {
+    const attendu = `code produit en colonne A, nombre d’unités par boîte en colonne ${COL(col)}`;
+    const f = lireFormat(wb, [{col, type: 'nombre'}], attendu);
+    if (f.erreur) return {lignes: [], lues: f.produits.length, erreur: f.erreur};
+    const m = new Map();
+    f.produits.forEach((p) => { const u = parseFloat(String(p.r[col] == null ? '' : p.r[col]).replace(',', '.')); if (u > 0) m.set(p.code, {code: p.code, libelle: p.libelle, u: Math.round(u * 1000) / 1000}); });
+    if (!m.size) return {lignes: [], lues: f.produits.length, erreur: `Aucun nombre d’unités par boîte en colonne ${COL(col)} sur ${f.produits.length} lignes produit. Format attendu : ${attendu}. Vérifiez que le bon fichier a été choisi.`};
+    return {lignes: [...m.values()], colonne: null, lues: f.produits.length, anomalies: f.anomalies.length};
   };
   E.parseList = (wb) => {
     const m = new Map();
