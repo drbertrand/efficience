@@ -7,7 +7,7 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202612061605">
+<link rel="stylesheet" href="assets/style.css?v=202612061615">
 <style>
   .esp { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; background: var(--surface); }
   .esp > h3 { margin: 0 0 10px; }
@@ -60,16 +60,11 @@
 
       <section class="eff-step">
         <h2>Conditionnement des médicaments et DMS</h2>
-        <p class="eff-note">Nombre d’unités par boîte, affiché dans l’analyse des dotations de toutes les pages de service pour aider le pharmacien à arrondir. Plusieurs fichiers possibles : pour un même produit, seule la dernière valeur chargée est conservée.</p>
+        <p class="eff-note">Nombre d’unités par boîte, affiché dans l’analyse des dotations de toutes les pages de service pour aider le pharmacien à arrondir. Indiquez le mois concerné à chaque dépôt : pour chaque produit, la valeur de la version la plus récente prévaut sur les précédentes.</p>
         <div class="esp" id="cond-med"></div>
         <div class="esp" id="cond-dms"></div>
       </section>
 
-      <section class="eff-step">
-        <h2>Rechercher un produit</h2>
-        <label class="eff-field">Code ou partie du libellé<input class="eff-input" id="q" placeholder="ex. 104035 ou TRODELVY" style="max-width:360px"></label>
-        <div id="q-res" class="eff-small"></div>
-      </section>
     </div>
 
     <div class="ref-bar" id="bar" hidden>
@@ -82,18 +77,26 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202612061605"></script>
-<script src="assets/core.js?v=202612061605"></script>
+<script src="assets/xlsx.full.min.js?v=202612061615"></script>
+<script src="assets/core.js?v=202612061615"></script>
 <script>
 (async function () {
   'use strict';
   const $ = (id) => document.getElementById(id), el = EFF.el;
-  let ACCES = null, REL = [], COND = {}, FCOND = [], PUBLIE = '', ANNEE = new Date().getFullYear();
-  const etat = () => JSON.stringify({REL, COND, FCOND});
+  let ACCES = null, REL = [], CREL = [], COND = {}, PUBLIE = '', ANNEE = new Date().getFullYear();
+  const etat = () => JSON.stringify({REL, CREL});
+  /* Conditionnements : une version par fichier et par mois ; pour chaque produit, la valeur du mois le plus récent prévaut
+     (à mois égal, le dernier dépôt). Un produit absent d'une version plus récente garde sa dernière valeur connue. */
+  const fusionCond = () => {
+    const m = {};
+    [...CREL].sort((a, b) => (a.mois < b.mois ? -1 : a.mois > b.mois ? 1 : (a.depose < b.depose ? -1 : 1)))
+      .forEach((v) => (v.lignes || []).forEach((x) => { m[x.code] = {u: x.u, libelle: x.libelle || (m[x.code] && m[x.code].libelle) || '', fichier: v.fichier, mois: v.mois, date: v.depose, cat: v.cat}; }));
+    return m;
+  };
   try { const m = await (await fetch('data/manifest.json?t=' + Date.now(), {cache: 'no-store'})).json(); const ex = (m.services || []).map((s) => +s.exercice).filter(Boolean); if (ex.length) ANNEE = Math.max(...ex); } catch (e) {}
   const now = new Date(), moisCourant = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const dirty = () => etat() !== PUBLIE;
-  const refresh = () => { $('bar').hidden = !dirty(); renderMec(); renderCond(); search(); };
+  const refresh = () => { COND = fusionCond(); $('bar').hidden = !dirty(); renderMec(); renderCond(); };
   const codeSet = (r) => new Set((r.codes || []).map((c) => c.code));
 
   /* Ancien format (listes avec validité) → relevés mensuels */
@@ -118,9 +121,16 @@
       try { raw = await EFF.github(ACCES.github).raw('data/referentiels.enc.json'); } catch (e) {}
       if (!raw) { const f = await fetch('data/referentiels.enc.json?t=' + Date.now(), {cache: 'no-store'}); if (f.ok) raw = await f.text(); }
       const data = raw ? await EFF.decrypt(JSON.parse(raw), ACCES.cleRef) : {};
-      COND = data.conditionnements || {}; FCOND = data.fichiersCond || [];
+      if (Array.isArray(data.condReleves)) CREL = data.condReleves;
+      else {
+        const parF = {};
+        Object.entries(data.conditionnements || {}).forEach(([code, v]) => { const k = (v.cat || (+code >= 200000 ? 'dms' : 'med')) + '|' + (v.fichier || '') ;
+          (parF[k] = parF[k] || {id: EFF.genKey().slice(0, 10), cat: k.split('|')[0], fichier: v.fichier || '', mois: String(v.date || new Date().toISOString()).slice(0, 7), depose: v.date || new Date().toISOString(), lignes: []}).lignes.push({code: +code, libelle: v.libelle || '', u: v.u}); });
+        CREL = Object.values(parF);
+      }
+      COND = fusionCond();
       if (Array.isArray(data.releves)) { REL = data.releves; PUBLIE = etat(); }
-      else { REL = depuisListes(data.listes); PUBLIE = JSON.stringify({REL: [], COND, FCOND}); }
+      else { REL = depuisListes(data.listes); PUBLIE = JSON.stringify({REL: [], CREL}); }
       $('lock').hidden = true; $('app').hidden = false; $('annee').textContent = 'Année d’analyse ' + ANNEE;
       refresh();
     } catch (e) {
@@ -217,28 +227,43 @@
   const etatCond = {};
   function construireCond(C) {
     const st = etatCond[C.id] = {};
-    const file = el('input', {type: 'file', accept: '.xlsx,.xls,.csv', multiple: ''}), msg = el('div', {class: 'eff-small', role: 'status'}), fichiers = el('div', {class: 'eff-small'});
+    const mois = el('input', {class: 'eff-input', type: 'month', value: moisCourant});
+    const file = el('input', {type: 'file', accept: '.xlsx,.xls,.csv'}), add = el('button', {class: 'eff-btn', type: 'button', text: 'Ajouter'});
+    const msg = el('div', {class: 'eff-small', role: 'status'}), err = el('p', {class: 'eff-err', role: 'alert'}), hist = el('div');
     const q = el('input', {class: 'eff-input', placeholder: 'code ou libellé', style: 'max-width:280px'}), count = el('span', {class: 'eff-small'}), table = el('div', {class: 'ref-scroll'});
+    let lu = null;
     file.addEventListener('change', async () => {
-      const out = [];
-      for (const f of [...file.files]) {
-        let r; try { r = C.lire(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: []}; }
-        if (r.erreur || !r.lignes.length) { out.push(el('div', {class: 'eff-err eff-fmt', text: `${f.name} — ${r.erreur || C.vide} Fichier non chargé.`})); continue; }
-        const date = new Date().toISOString(); let maj = 0, nouv = 0;
-        r.lignes.forEach((x) => { const old = COND[x.code]; if (old) { if (old.u !== x.u) maj++; } else nouv++; COND[x.code] = {u: x.u, libelle: x.libelle || (old && old.libelle) || '', fichier: f.name, date, cat: C.id}; });
-        FCOND.push({fichier: f.name, date, n: r.lignes.length, colonne: r.colonne || null, cat: C.id});
-        out.push(el('div', {class: 'eff-ok', text: `${f.name} : ${r.lignes.length} produits lus${r.lues > r.lignes.length ? ` sur ${r.lues} lignes produit (les autres sans valeur)` : ''}${r.colonne ? ` (colonne « ${r.colonne} »)` : ''} — ${nouv} nouveaux, ${maj} valeurs modifiées. Ex. : ${r.lignes.slice(0, 3).map((x) => `${x.code} ${x.libelle} → ${x.u}`).join(' ; ')}`}));
-      }
-      msg.replaceChildren(...out); file.value = ''; refresh();
+      const f = file.files[0]; lu = null; err.textContent = ''; msg.replaceChildren();
+      if (!f) return;
+      let r; try { r = C.lire(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: [], erreur: null}; }
+      lu = {f, r};
+      if (r.erreur || !r.lignes.length) { msg.replaceChildren(el('div', {class: 'eff-err eff-fmt', text: `${f.name} — ${r.erreur || C.vide}`})); return; }
+      const nouv = r.lignes.filter((x) => !COND[x.code]).length, diff = r.lignes.filter((x) => COND[x.code] && COND[x.code].u !== x.u).length;
+      msg.replaceChildren(el('div', {}, el('b', {text: `${r.lignes.length} produits lus`}), r.lues > r.lignes.length ? ` sur ${r.lues} lignes produit (les autres sans valeur)` : '',
+        ` — ${nouv} nouveaux, ${diff} valeurs différentes des valeurs actuelles. Ex. : ${r.lignes.slice(0, 3).map((x) => `${x.code} ${x.libelle} → ${x.u}`).join(' ; ')}`));
+    });
+    add.addEventListener('click', () => {
+      err.textContent = '';
+      if (!mois.value) { err.textContent = 'Indiquez le mois concerné.'; return; }
+      if (!lu) { err.textContent = 'Choisissez un fichier.'; return; }
+      if (lu.r.erreur || !lu.r.lignes.length) { err.textContent = 'Ce fichier ne correspond pas au format attendu : il n’a pas été ajouté.'; return; }
+      const plusRecent = CREL.filter((v) => v.cat === C.id && v.mois > mois.value).map((v) => v.mois).sort().pop();
+      if (plusRecent && !confirm(`Une version plus récente (${EFF.moisTexte(plusRecent)}) existe : ses valeurs prévaudront sur celles de ce fichier pour les produits qu’elle contient. Ajouter quand même ?`)) return;
+      CREL.push({id: EFF.genKey().slice(0, 10), cat: C.id, mois: mois.value, fichier: lu.f.name, depose: new Date().toISOString(), lignes: lu.r.lignes});
+      lu = null; file.value = ''; msg.replaceChildren(); refresh();
     });
     q.addEventListener('input', () => st.render());
     st.render = () => {
-      const all = Object.entries(COND).filter(([k, v]) => catDe(k, v) === C.id).map(([code, v]) => ({code: +code, ...v}));
-      const fl = FCOND.filter((f) => (f.cat || 'med') === C.id);
-      fichiers.replaceChildren(fl.length ? el('p', {}, 'Fichiers chargés : ', fl.map((f, i) => [i ? ' · ' : '', `${f.fichier} (${EFF.num(f.n)} produits, ${new Date(f.date).toLocaleDateString('fr-FR')})`]), ' ',
-        el('button', {class: 'eff-btn ghost', type: 'button', text: 'Tout effacer', style: 'padding:2px 8px;font-size:.8rem', onclick: () => {
-          if (!confirm(`Effacer tous les ${C.titre.toLowerCase()} ? Après publication, seule la valeur lue dans le libellé restera affichée.`)) return;
-          Object.keys(COND).forEach((k) => { if (catDe(k, COND[k]) === C.id) delete COND[k]; }); FCOND = FCOND.filter((f) => (f.cat || 'med') !== C.id); refresh(); }})) : '');
+      const vs = CREL.filter((v) => v.cat === C.id).sort((a, b) => (a.mois < b.mois ? 1 : a.mois > b.mois ? -1 : (a.depose < b.depose ? 1 : -1)));
+      const all = Object.entries(COND).filter(([, v]) => v.cat === C.id).map(([code, v]) => ({code: +code, ...v}));
+      hist.replaceChildren(vs.length ? el('div', {class: 'eff-tw'}, el('table', {class: 'eff-table'},
+        el('thead', {}, el('tr', {}, ['Mois', 'Fichier', 'Produits', 'Valeurs en vigueur', 'Déposé le', ''].map((h, i) => el('th', {class: i === 2 || i === 3 ? 'n' : null, text: h})))),
+        el('tbody', {}, vs.map((v) => el('tr', {},
+          el('td', {}, el('b', {text: EFF.moisTexte(v.mois)})), el('td', {class: 'eff-small', text: v.fichier}), el('td', {class: 'n', text: EFF.num(v.lignes.length)}),
+          el('td', {class: 'n', title: 'Produits pour lesquels cette version donne la valeur retenue', text: EFF.num(all.filter((x) => x.fichier === v.fichier && x.mois === v.mois && x.date === v.depose).length)}),
+          el('td', {class: 'eff-small', text: new Date(v.depose).toLocaleDateString('fr-FR')}),
+          el('td', {}, el('div', {class: 'ref-actions'}, btn('Supprimer', () => { if (confirm(`Supprimer la version de ${EFF.moisTexte(v.mois)} (${v.fichier}) ? Les valeurs des versions précédentes reprendront effet.`)) { CREL.splice(CREL.indexOf(v), 1); refresh(); } }))))))))
+        : el('p', {class: 'eff-small', text: 'Aucun fichier déposé pour le moment.'}));
       const t = q.value.trim().toUpperCase();
       const rows = all.filter((r) => !t || String(r.code).startsWith(t) || (r.libelle || '').toUpperCase().includes(t)).sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr') || a.code - b.code);
       count.textContent = all.length ? (t ? `${EFF.num(rows.length)} sur ${EFF.num(all.length)} produits` : `${EFF.num(all.length)} produits`) : '';
@@ -246,39 +271,24 @@
       if (!all.length) { table.replaceChildren(); return; }
       const shown = rows.slice(0, 1500);
       table.replaceChildren(el('table', {class: 'eff-table'},
-        el('thead', {}, el('tr', {}, ['Code', 'Libellé', 'Unités / boîte', 'Fichier', 'Chargé le'].map((h, i) => el('th', {class: i === 2 ? 'n' : null, text: h})))),
-        el('tbody', {}, shown.map((r) => el('tr', {}, el('td', {text: r.code}), el('td', {text: r.libelle || '—'}), el('td', {class: 'n', text: EFF.num(r.u)}), el('td', {class: 'eff-small', text: r.fichier}), el('td', {class: 'eff-small', text: new Date(r.date).toLocaleDateString('fr-FR')}))))),
+        el('thead', {}, el('tr', {}, ['Code', 'Libellé', 'Unités / boîte', 'Version (mois)', 'Fichier'].map((h, i) => el('th', {class: i === 2 ? 'n' : null, text: h})))),
+        el('tbody', {}, shown.map((r) => el('tr', {}, el('td', {text: r.code}), el('td', {text: r.libelle || '—'}), el('td', {class: 'n', text: EFF.num(r.u)}), el('td', {class: 'eff-small', text: EFF.moisTexte(r.mois)}), el('td', {class: 'eff-small', text: r.fichier}))))),
         rows.length > shown.length ? el('p', {class: 'eff-small', style: 'padding:6px 10px', text: `${EFF.num(rows.length - shown.length)} produits de plus : affinez le filtre.`}) : '');
     };
-    $('cond-' + C.id).replaceChildren(el('h3', {text: C.titre}), el('p', {class: 'eff-small', text: C.note, style: 'margin:-4px 0 10px'}), el('label', {class: 'eff-field'}, 'Fichier(s)', file), msg, fichiers,
+    $('cond-' + C.id).replaceChildren(el('h3', {text: C.titre}), el('p', {class: 'eff-small', text: C.note, style: 'margin:-4px 0 10px'}),
+      el('div', {class: 'dep'}, el('label', {class: 'eff-field'}, 'Mois concerné', mois), el('label', {class: 'eff-field'}, 'Fichier', file), add), msg, err, hist,
+      el('div', {class: 'eff-small', style: 'margin:12px 0 2px', text: 'Valeurs en vigueur (pour chaque produit, celle de la version la plus récente) :'}),
       el('div', {class: 'eff-row', style: 'align-items:flex-end'}, el('label', {class: 'eff-field'}, 'Filtrer', q), count), table);
   }
   function renderCond() { CONDS.forEach((C) => { if (!etatCond[C.id]) construireCond(C); etatCond[C.id].render(); }); }
 
-  /* Recherche */
-  function search() {
-    const q = $('q').value.trim().toUpperCase();
-    if (q.length < 3) { $('q-res').replaceChildren(); return; }
-    const res = [];
-    mecanismes().forEach((mec) => {
-      const rs = relevesDe(mec), pres = rs.filter((r) => (r.codes || []).some((c) => String(c.code) === q || String(c.libelle || '').toUpperCase().includes(q)));
-      if (!pres.length) return;
-      const lib = (pres[pres.length - 1].codes.find((c) => String(c.code) === q || String(c.libelle || '').toUpperCase().includes(q)) || {});
-      const der = rs[rs.length - 1], dansDernier = pres.includes(der);
-      res.push(el('li', {}, el('b', {text: `${lib.code} ${lib.libelle || ''}`}), ` — ${mec} : présent dans ${pres.length} relevé${pres.length > 1 ? 's' : ''} sur ${rs.length} (${pres.map((r) => EFF.moisTexte(r.mois)).join(', ')})${dansDernier ? '' : ', absent du dernier relevé'}`));
-    });
-    const cs = Object.entries(COND).filter(([k, v]) => k === q || (v.libelle || '').toUpperCase().includes(q)).slice(0, 10);
-    const cNode = cs.length ? el('p', {}, 'Unités par boîte : ', cs.map(([k, v], i) => [i ? ' ; ' : '', el('b', {text: `${k} ${v.libelle}`}), ` → ${EFF.num(v.u)} (${v.fichier})`])) : null;
-    $('q-res').replaceChildren(cNode || '', res.length ? el('ul', {}, res.slice(0, 40)) : el('p', {text: 'Ce produit ne figure dans aucun relevé de produits remboursés en sus : il est compté à la charge de l’hôpital (intra-GHS).'}));
-  }
-  $('q').addEventListener('input', search);
 
   /* Publication */
-  $('cancel').addEventListener('click', () => { if (confirm('Annuler toutes les modifications non publiées ?')) { const e = JSON.parse(PUBLIE); REL = e.REL; COND = e.COND; FCOND = e.FCOND; refresh(); } });
+  $('cancel').addEventListener('click', () => { if (confirm('Annuler toutes les modifications non publiées ?')) { const e = JSON.parse(PUBLIE); REL = e.REL; CREL = e.CREL; refresh(); } });
   $('publish').addEventListener('click', async () => {
     $('pub-log').className = 'eff-small'; $('pub-log').textContent = 'Publication…'; $('publish').disabled = true;
     try {
-      await EFF.github(ACCES.github).put('data/referentiels.enc.json', JSON.stringify(await EFF.encrypt({releves: REL, conditionnements: COND, fichiersCond: FCOND, maj: new Date().toISOString()}, ACCES.cleRef)), 'Efficience : référentiels administratifs');
+      await EFF.github(ACCES.github).put('data/referentiels.enc.json', JSON.stringify(await EFF.encrypt({releves: REL, condReleves: CREL, conditionnements: fusionCond(), maj: new Date().toISOString()}, ACCES.cleRef)), 'Efficience : référentiels administratifs');
       PUBLIE = etat(); $('pub-log').textContent = ''; refresh();
       $('pub-ok').textContent = 'Publié. Toutes les pages de service en tiennent compte d’ici une à deux minutes.';
     } catch (e) { $('pub-log').className = 'eff-err'; $('pub-log').textContent = 'Échec de la publication : ' + EFF.ghError(e); }
