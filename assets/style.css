@@ -231,3 +231,9 @@ td.eff-st-warn { color: #9a5b1e; } td.eff-st-info { color: #3a5683; } td.eff-st-
 .eff-g4-ref { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--ink); }
 .eff-g4-d { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) { .eff-gauge { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .eff-gauge-t, .eff-g4-tot, .eff-gauge-note { grid-column: 1 / -1; } }
+
+/* En-têtes de colonnes figés en haut de l'écran pendant le défilement (tableaux des coûts et de la dotation) */
+@media (min-width: 1000px) {
+  .eff-pane .eff-tw { overflow: clip; }
+  .eff-pane .eff-table thead th { position: sticky; top: 0; z-index: 3; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line), 0 2px 4px rgba(0, 0, 0, .06); }
+}
