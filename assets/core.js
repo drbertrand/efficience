@@ -31,11 +31,15 @@
      valeurs attendues (« oui » / « non » / vide, ou un nombre / vide). Si le format ne correspond pas, la lecture renvoie
      une erreur détaillée et le fichier est refusé. */
   const COL = (i) => String.fromCharCode(65 + i);
+  /* Les exports arrivent souvent avec des valeurs entourées de guillemets ou d'apostrophes ('103853', "Oui", « 10 »…) :
+     on retire ces guillemets (droits ou typographiques) et les espaces, y compris insécables, autour de chaque valeur texte. */
+  const GUILL = /^[\s'"‘’‚‛“”„«»`´]+|[\s'"‘’‚‛“”„«»`´]+$/g;
+  const nettoie = (v) => (typeof v === 'string' ? v.replace(GUILL, '') : v);
   const lignesNum = (wb) => {
     const out = [], plus = wb.SheetNames.length > 1;
     for (const name of wb.SheetNames) {
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, defval: null, blankrows: true});
-      rows.forEach((r, i) => { if (r && r.some((v) => v != null && String(v).trim() !== '')) out.push({r, ou: (plus ? `onglet « ${name} », ` : '') + `ligne ${i + 1}`}); });
+      rows.forEach((r, i) => { if (r && r.some((v) => v != null && String(v).trim() !== '')) out.push({r: r.map(nettoie), ou: (plus ? `onglet « ${name} », ` : '') + `ligne ${i + 1}`}); });
     }
     return out;
   };
@@ -43,8 +47,9 @@
   const lireFormat = (wb, controles, attendu) => {
     const L = lignesNum(wb), produits = [], anomalies = [];
     for (const {r, ou} of L) {
-      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
-      if (!Number.isFinite(code) || !/^\s*\d+\s*$/.test(String(r[0]))) continue;
+      const brut = String(r[0] == null ? '' : r[0]).trim();
+      const code = parseInt(brut, 10);
+      if (!Number.isFinite(code) || !/^\d+$/.test(brut)) continue;
       produits.push({code, libelle: String(r[1] == null ? '' : r[1]).trim(), r});
       for (const c of controles) {
         const v = r[c.col], t = String(v == null ? '' : v).trim();
