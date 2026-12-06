@@ -39,6 +39,19 @@
     }
     return {codes: [...out.values()], lues};
   };
+  /* Conditionnements au format fixe : code produit en colonne A, nombre d'unités par boîte dans la colonne indiquée (indice 0 = A), libellé en colonne B. */
+  E.parseCondCol = (wb, col) => {
+    const m = new Map(); let lues = 0;
+    for (const r of rowsOf(wb)) {
+      const code = parseInt(String(r[0] == null ? '' : r[0]).trim(), 10);
+      if (!Number.isFinite(code)) continue;
+      lues++;
+      const u = parseFloat(String(r[col] == null ? '' : r[col]).replace(',', '.'));
+      if (!(u > 0)) continue;
+      m.set(code, {code, libelle: String(r[1] == null ? '' : r[1]).trim(), u: Math.round(u * 1000) / 1000});
+    }
+    return {lignes: [...m.values()], colonne: null, lues};
+  };
   E.parseList = (wb) => {
     const m = new Map();
     for (const r of rowsOf(wb)) {

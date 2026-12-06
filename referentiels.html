@@ -7,7 +7,7 @@
 <title>Référentiels administratifs — Pharmacie clinique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=202612061540">
+<link rel="stylesheet" href="assets/style.css?v=202612061545">
 <style>
   .esp { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; background: var(--surface); }
   .esp > h3 { margin: 0 0 10px; }
@@ -59,7 +59,7 @@
 
       <section class="eff-step">
         <h2>Conditionnement des médicaments et DMS</h2>
-        <p class="eff-note">Nombre d’unités par boîte, affiché dans l’analyse des dotations de toutes les pages de service pour aider le pharmacien à arrondir. Colonnes attendues : code produit, libellé, nombre d’unités par boîte (repérées par leur titre). Plusieurs fichiers possibles : pour un même produit, seule la dernière valeur chargée est conservée.</p>
+        <p class="eff-note">Nombre d’unités par boîte, affiché dans l’analyse des dotations de toutes les pages de service pour aider le pharmacien à arrondir. Plusieurs fichiers possibles : pour un même produit, seule la dernière valeur chargée est conservée.</p>
         <div class="esp" id="cond-med"></div>
         <div class="esp" id="cond-dms"></div>
       </section>
@@ -81,8 +81,8 @@
     <footer class="eff-foot"><a href="./">Accueil</a></footer>
   </div>
 </main>
-<script src="assets/xlsx.full.min.js?v=202612061540"></script>
-<script src="assets/core.js?v=202612061540"></script>
+<script src="assets/xlsx.full.min.js?v=202612061545"></script>
+<script src="assets/core.js?v=202612061545"></script>
 <script>
 (async function () {
   'use strict';
@@ -209,7 +209,9 @@
 
   /* Conditionnements : un espace pour les médicaments, un pour les DMS */
   const catDe = (code, v) => (v && v.cat) || (+code >= 200000 ? 'dms' : 'med');
-  const CONDS = [{id: 'med', titre: 'Conditionnement des médicaments'}, {id: 'dms', titre: 'Conditionnement des DMS'}];
+  const CONDS = [
+    {id: 'med', titre: 'Conditionnement des médicaments', note: 'Fichier au format habituel : code produit en colonne A, nombre d’unités par boîte en colonne H.', lire: (wb) => EFF.parseCondCol(wb, 7), vide: 'aucune valeur lue (code produit en colonne A, unités par boîte en colonne H attendus).'},
+    {id: 'dms', titre: 'Conditionnement des DMS', note: 'Colonnes code produit, libellé et nombre d’unités par boîte, repérées par leur titre.', lire: (wb) => EFF.parseCond(wb), vide: 'aucune valeur lue (colonnes code et nombre d’unités par boîte attendues).'}];
   const etatCond = {};
   function construireCond(C) {
     const st = etatCond[C.id] = {};
@@ -218,12 +220,12 @@
     file.addEventListener('change', async () => {
       const out = [];
       for (const f of [...file.files]) {
-        let r; try { r = EFF.parseCond(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: []}; }
-        if (!r.lignes.length) { out.push(el('div', {class: 'eff-err', text: `${f.name} : aucune valeur lue (colonnes code et nombre d’unités par boîte attendues).`})); continue; }
+        let r; try { r = C.lire(await EFF.readWorkbook(f)); } catch (e) { r = {lignes: []}; }
+        if (!r.lignes.length) { out.push(el('div', {class: 'eff-err', text: `${f.name} : ${C.vide}`})); continue; }
         const date = new Date().toISOString(); let maj = 0, nouv = 0;
         r.lignes.forEach((x) => { const old = COND[x.code]; if (old) { if (old.u !== x.u) maj++; } else nouv++; COND[x.code] = {u: x.u, libelle: x.libelle || (old && old.libelle) || '', fichier: f.name, date, cat: C.id}; });
         FCOND.push({fichier: f.name, date, n: r.lignes.length, colonne: r.colonne || null, cat: C.id});
-        out.push(el('div', {class: 'eff-ok', text: `${f.name} : ${r.lignes.length} produits lus${r.colonne ? ` (colonne « ${r.colonne} »)` : ''} — ${nouv} nouveaux, ${maj} valeurs modifiées. Ex. : ${r.lignes.slice(0, 3).map((x) => `${x.code} ${x.libelle} → ${x.u}`).join(' ; ')}`}));
+        out.push(el('div', {class: 'eff-ok', text: `${f.name} : ${r.lignes.length} produits lus${r.lues > r.lignes.length ? ` sur ${r.lues} lignes produit (les autres sans valeur)` : ''}${r.colonne ? ` (colonne « ${r.colonne} »)` : ''} — ${nouv} nouveaux, ${maj} valeurs modifiées. Ex. : ${r.lignes.slice(0, 3).map((x) => `${x.code} ${x.libelle} → ${x.u}`).join(' ; ')}`}));
       }
       msg.replaceChildren(...out); file.value = ''; refresh();
     });
@@ -246,7 +248,7 @@
         el('tbody', {}, shown.map((r) => el('tr', {}, el('td', {text: r.code}), el('td', {text: r.libelle || '—'}), el('td', {class: 'n', text: EFF.num(r.u)}), el('td', {class: 'eff-small', text: r.fichier}), el('td', {class: 'eff-small', text: new Date(r.date).toLocaleDateString('fr-FR')}))))),
         rows.length > shown.length ? el('p', {class: 'eff-small', style: 'padding:6px 10px', text: `${EFF.num(rows.length - shown.length)} produits de plus : affinez le filtre.`}) : '');
     };
-    $('cond-' + C.id).replaceChildren(el('h3', {text: C.titre}), el('label', {class: 'eff-field'}, 'Fichier(s)', file), msg, fichiers,
+    $('cond-' + C.id).replaceChildren(el('h3', {text: C.titre}), el('p', {class: 'eff-small', text: C.note, style: 'margin:-4px 0 10px'}), el('label', {class: 'eff-field'}, 'Fichier(s)', file), msg, fichiers,
       el('div', {class: 'eff-row', style: 'align-items:flex-end'}, el('label', {class: 'eff-field'}, 'Filtrer', q), count), table);
   }
   function renderCond() { CONDS.forEach((C) => { if (!etatCond[C.id]) construireCond(C); etatCond[C.id].render(); }); }
