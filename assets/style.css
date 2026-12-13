@@ -241,3 +241,8 @@ td.eff-st-warn { color: #9a5b1e; } td.eff-st-info { color: #3a5683; } td.eff-st-
 .eff-raz { border-color: var(--bad); color: var(--bad); }
 .eff-raz:hover { background: #fdecec; }
 @media print { .eff-raz-row { display: none; } }
+.eff-g4-v { font-size: .76rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.eff-g4-v b { color: var(--ink); font-weight: 600; }
+.eff-g4-valt { border-top: 1px solid var(--line); padding-top: 6px; }
+.eff-g4-vt { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.eff-g4-vt b { font-family: var(--display); font-size: 1.2rem; color: var(--accent); }

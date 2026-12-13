@@ -789,6 +789,22 @@
         /* Jauge : références en dotation après décisions. Une référence en dotation y reste sauf « 0 » saisi ; une référence hors dotation y entre si une quantité > 0 est saisie. */
         const jauge = el('aside', {class: 'eff-gauge', 'aria-live': 'polite', 'aria-label': 'Références en dotation'});
         /* Quatre jauges, une par catégorie de produits ; celle de la catégorie filtrée est mise en avant (les médicaments suivent le sous-type choisi). */
+        /* Valeur (au PMP) : au départ = dotation actuelle ; après décisions = dotation décidée si saisie, sinon dotation actuelle.
+           Les références sans consommation n'ont pas de prix connu : elles sont comptées à part. */
+        const qApres = (r) => (dec[r.code] != null ? dec[r.code] : (r.dot || 0));
+        const valeurs = (rows) => {
+          let v0 = 0, v = 0, sansPrix = 0;
+          rows.forEach((r) => {
+            const garde = r.dot != null || dec[r.code] > 0;
+            if (!garde) return;
+            if (r.pu == null) { if (qApres(r) > 0 || r.dot) sansPrix++; return; }
+            if (r.dot != null) v0 += r.dot * r.pu;
+            v += qApres(r) * r.pu;
+          });
+          return {v0, v, sansPrix};
+        };
+        const ligneVal = (x, cls) => el('div', {class: cls}, el('b', {text: E.eur(x.v)}), ` (départ ${E.eur(x.v0)})`,
+          x.v !== x.v0 && x.v0 ? el('span', {class: x.v < x.v0 ? 'eff-gauge-moins' : 'eff-gauge-plus', text: ` ${x.v < x.v0 ? '−' : '+'}${E.eur(Math.abs(x.v - x.v0))}`}) : null);
         const majJauge = () => {
           const fam = typeof selFD === 'undefined' ? '*' : selFD.value;
           const jaugeDe = (cat) => {
@@ -801,14 +817,18 @@
             return el('div', {class: 'eff-g4' + (actif === true ? ' on' : actif === false ? ' off' : ''), title: `${n} références après décisions (${n0} au départ)`},
               el('div', {class: 'eff-g4-h'}, el('span', {class: 'eff-g4-t', text: filtreMed ? E.typeLabel(fam) : cat}), el('b', {class: 'eff-g4-n', text: E.num(n)})),
               el('div', {class: 'eff-g4-bar'}, el('i', {class: 'eff-g4-fill', style: `width:${Math.round(n / maxN * 100)}%`}), n0 ? el('i', {class: 'eff-g4-ref', style: `left:${Math.round(n0 / maxN * 100)}%`}) : null),
-              el('div', {class: 'eff-g4-d'}, `départ ${E.num(n0)}`, ' · ', el('span', {class: aj ? 'eff-gauge-plus' : null, text: '+' + aj}), ' · ', el('span', {class: ret ? 'eff-gauge-moins' : null, text: '−' + ret})));
+              el('div', {class: 'eff-g4-d'}, `départ ${E.num(n0)}`, ' · ', el('span', {class: aj ? 'eff-gauge-plus' : null, text: '+' + aj}), ' · ', el('span', {class: ret ? 'eff-gauge-moins' : null, text: '−' + ret})),
+              (n0 || aj) ? ligneVal(valeurs(base), 'eff-g4-v') : null);
           };
+          const vt = valeurs(dt.rows);
           const tous = dt.rows.filter((r) => r.dot != null), tRet = tous.filter((r) => dec[r.code] === 0).length, tAj = dt.rows.filter((r) => r.dot == null && dec[r.code] > 0).length;
           jauge.replaceChildren(
             el('div', {class: 'eff-gauge-t', text: 'Références en dotation'}),
             el('div', {class: 'eff-g4-tot'}, el('b', {text: E.num(tous.length - tRet + tAj)}), el('span', {text: ` au total (départ ${E.num(tous.length)})`})),
+            el('div', {class: 'eff-g4-valt'}, el('span', {class: 'eff-small', text: 'Valeur de la dotation'}), ligneVal(vt, 'eff-g4-vt'),
+              vt.sansPrix ? el('div', {class: 'eff-small', text: `${vt.sansPrix} référence${vt.sansPrix > 1 ? 's' : ''} sans prix connu (aucune consommation sur la période), non valorisée${vt.sansPrix > 1 ? 's' : ''}`}) : null),
             ...E.FAMILLES.map(jaugeDe),
-            el('p', {class: 'eff-gauge-note', text: 'Trait vertical : nombre au départ. « 0 » dans « Dotation décidée » retire la référence ; une quantité saisie pour un produit hors dotation l’ajoute. Les changements de quantité ne modifient pas les jauges.'}));
+            el('p', {class: 'eff-gauge-note', text: 'Trait vertical : nombre au départ. « 0 » dans « Dotation décidée » retire la référence ; une quantité saisie pour un produit hors dotation l’ajoute. Les changements de quantité ne modifient pas le nombre de références mais modifient la valeur, calculée au prix moyen pondéré (PMP) des consommations.'}));
         };
         const exportD = el('button', {class: 'eff-btn ghost', type: 'button', text: 'Exporter la dotation décidée (CSV)'});
         exportD.addEventListener('click', () => {
