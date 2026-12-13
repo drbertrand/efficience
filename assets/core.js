@@ -640,7 +640,7 @@
   };
 
   /* Volets affichés en sous-onglets dans chaque UF ou regroupement. Pour un futur axe de travail : ajouter {id, label} ici et remplir panes[id] dans renderDashboard. */
-  E.VOLETS = [{id: 'couts', label: 'Coûts et références'}, {id: 'dotation', label: 'Dotation'}];
+  E.VOLETS = [{id: 'couts', label: 'Dépenses'}, {id: 'dotation', label: 'Dotation'}];
 
   E.renderDashboard = (root, d, opts) => {
     opts = opts || {};
